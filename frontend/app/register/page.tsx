@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowLeft, UserPlus } from 'lucide-react';
 import { useAuth } from '@/lib/auth/AuthContext';
+import { getDashboardPathForRole } from '@/lib/auth/routes';
 import { useI18n } from '@/lib/i18n';
 import { ApiError } from '@/lib/api/client';
 import { Button } from '@/components/ui/Button';
@@ -63,12 +64,12 @@ function RegisterFormContent() {
   const onSubmit = async (values: RegisterFormValues) => {
     setServerError(null);
     try {
-      await registerAccount({
+      const createdUser = await registerAccount({
         ...values,
         email: values.email || undefined,
         preferred_language: locale,
       });
-      router.push('/dashboard');
+      router.push(getDashboardPathForRole(createdUser.role));
     } catch (err) {
       if (err instanceof ApiError) {
         setServerError(err.message);

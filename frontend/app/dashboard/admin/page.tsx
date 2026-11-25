@@ -1,0 +1,492 @@
+'use client';
+
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  BarChart3,
+  Bell,
+  CheckCircle2,
+  ClipboardList,
+  FolderKanban,
+  Home,
+  Search,
+  ShieldCheck,
+  Users,
+} from 'lucide-react';
+import { useI18n } from '@/lib/i18n';
+import {
+  assignOrderDelivery,
+  createAdminCategory,
+  fetchAdminCategories,
+  fetchAdminOverview,
+  fetchAdminUsers,
+  fetchAdminVerifications,
+  fetchOrders,
+  OrderRecord,
+  reviewAdminVerification,
+  toggleAdminUserActive,
+} from '@/lib/api/dashboards';
+import { ServiceCategory } from '@/lib/api/catalog';
+import { RoleGuard } from '@/components/dashboard/RoleGuard';
+import { DashboardNavItem, DashboardShell } from '@/components/dashboard/DashboardShell';
+import { NotificationsPanel } from '@/components/dashboard/NotificationsPanel';
+import { ConfirmDialog } from '@/components/dashboard/ConfirmDialog';
+import { Card } from '@/components/ui/Card';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
+import { ErrorStateCard, LoadingSkeletonGrid } from '@/components/ui/StateViews';
+
+function AdminDashboardInner() {
+  const { t, locale } = useI18n();
+  const [activeTab, setActiveTab] = useState('overview');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  const [overview, setOverview] = useState<Awaited<ReturnType<typeof fetchAdminOverview>> | null>(null);
+  const [users, setUsers] = useState<Awaited<ReturnType<typeof fetchAdminUsers>>>([]);
+  const [verifications, setVerifications] = useState<Awaited<ReturnType<typeof fetchAdminVerifications>>['items']>([]);
+  const [categories, setCategories] = useState<ServiceCategory[]>([]);
+  const [orders, setOrders] = useState<OrderRecord[]>([]);
+
+  const [userSearch, setUserSearch] = useState('');
+  const [userRoleFilter, setUserRoleFilter] = useState('');
+  const [orderStatusFilter, setOrderStatusFilter] = useState('');
+  const [selectedAgentByOrder, setSelectedAgentByOrder] = useState<Record<string, string>>({});
+
+  // Category creation
+  const [catName, setCatName] = useState('');
+  const [catNameTe, setCatNameTe] = useState('');
+  const [catSlug, setCatSlug] = useState('');
+  const [catPrice, setCatPrice] = useState('350');
+
+  const [confirmToggleUser, setConfirmToggleUser] = useState<{ id: string; full_name: string; is_active: boolean } | null>(
+    null
+  );
+
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [ov, usrs, vers, cats, ords] = await Promise.all([
+        fetchAdminOverview(),
+        fetchAdminUsers({ role: userRoleFilter || undefined, search: userSearch || undefined }),
+        fetchAdminVerifications(),
+        fetchAdminCategories(),
+        fetchOrders(),
+      ]);
+      setOverview(ov);
+      setUsers(usrs);
+      setVerifications(vers.items);
+      setCategories(cats);
+      setOrders(ords);
+    } catch {
+      setError('Could not load Admin HQ data.');
+    } finally {
+      setLoading(false);
+    }
+  }, [userRoleFilter, userSearch]);
+
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
+
+  const showNotice = (msg: string) => {
+    setFeedback(msg);
+    setTimeout(() => setFeedback((c) => (c === msg ? null : c)), 3500);
+  };
+
+  const deliveryAgents = verifications.filter((v) => v.entity_type === 'delivery_agent');
+  const filteredOrders = orders.filter((o) => (!orderStatusFilter ? true : o.status === orderStatusFilter));
+
+  const handleReviewVerification = async (
+    entity_type: string,
+    entity_id: string,
+    decision: 'verified' | 'rejected' | 'suspended'
+  ) => {
+    await reviewAdminVerification({ entity_type, entity_id, decision });
+    showNotice(`Partner status set to ${decision}.`);
+    await loadAll();
+  };
+
+  const handleCreateCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!catName.trim() || !catSlug.trim()) return;
+    await createAdminCategory({
+      name: catName,
+      name_te: catNameTe,
+      slug: catSlug,
+      base_starting_price_inr: catPrice,
+    });
+    setCatName('');
+    setCatNameTe('');
+    setCatSlug('');
+    showNotice('Service category added.');
+    await loadAll();
+  };
+
+  const navItems: DashboardNavItem[] = [
+    { key: 'overview', label: t.dashboards.overview, icon: Home },
+    { key: 'users', label: t.dashboards.users, icon: Users, badgeCount: overview?.pending_verifications },
+    { key: 'orders', label: t.dashboards.myOrders, icon: ClipboardList, badgeCount: overview?.active_orders },
+    { key: 'categories', label: t.dashboards.categories, icon: FolderKanban },
+    { key: 'analytics', label: t.dashboards.analytics, icon: BarChart3 },
+    { key: 'notifications', label: t.dashboards.notifications, icon: Bell },
+  ];
+
+  const maxOrderDayCount = Math.max(
+    1,
+    ...(overview?.analytics.orders_by_day.map((d) => d.count) || [1])
+  );
+
+  return (
+    <DashboardShell
+      title={locale === 'te' ? 'అడ్మిన్ కంట్రోల్ సెంటర్' : 'TEJSTITCH Admin HQ'}
+      subtitle="Platform Operations, Verifications & Analytics"
+      navItems={navItems}
+      activeTab={activeTab}
+      onSelectTab={setActiveTab}
+    >
+      {feedback && (
+        <div role="status" className="mb-5 rounded-xl bg-emerald-100 text-emerald-900 px-4 py-3 text-sm font-semibold flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>{feedback}</span>
+        </div>
+      )}
+
+      {loading ? (
+        <LoadingSkeletonGrid count={4} />
+      ) : error ? (
+        <ErrorStateCard title="Admin HQ Error" message={error} onRetry={loadAll} retryLabel={t.network.retry} />
+      ) : (
+        <>
+          {activeTab === 'overview' && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+                <Card className="p-4 bg-white">
+                  <span className="text-xs text-stone-500">Customers</span>
+                  <p className="text-2xl font-bold text-tejstitch-wine">{overview?.total_customers ?? 0}</p>
+                </Card>
+                <Card className="p-4 bg-white">
+                  <span className="text-xs text-stone-500">Tailors / Boutiques</span>
+                  <p className="text-2xl font-bold text-tejstitch-charcoal">
+                    {overview?.total_tailors ?? 0} / {overview?.total_boutiques ?? 0}
+                  </p>
+                </Card>
+                <Card className="p-4 bg-white">
+                  <span className="text-xs text-stone-500">Delivery Agents</span>
+                  <p className="text-2xl font-bold text-tejstitch-charcoal">{overview?.total_delivery_agents ?? 0}</p>
+                </Card>
+                <Card className="p-4 bg-white border-2 border-amber-200">
+                  <span className="text-xs text-stone-500">Pending Verifications</span>
+                  <p className="text-2xl font-bold text-amber-700">{overview?.pending_verifications ?? 0}</p>
+                </Card>
+                <Card className="p-4 bg-white">
+                  <span className="text-xs text-stone-500">Active / Completed Orders</span>
+                  <p className="text-2xl font-bold text-emerald-700">
+                    {overview?.active_orders ?? 0} / {overview?.completed_orders ?? 0}
+                  </p>
+                </Card>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <Card className="p-6 bg-tejstitch-wine text-white border-none">
+                  <span className="text-xs uppercase text-tejstitch-rose font-semibold">Completed GMV (Real DB Sum)</span>
+                  <p className="font-editorial text-3xl font-bold mt-1">₹{overview?.platform_gmv_inr ?? '0.00'}</p>
+                  <p className="text-sm text-tejstitch-cream/90 mt-2">
+                    Platform Commission Earned: <strong>₹{overview?.platform_commission_inr ?? '0.00'}</strong>
+                  </p>
+                </Card>
+
+                <Card className="p-6 bg-white space-y-3">
+                  <h3 className="font-editorial text-xl font-bold text-tejstitch-wine">Recent Audit Events</h3>
+                  {(overview?.recent_audits || []).length === 0 ? (
+                    <p className="text-sm text-stone-500">No security or verification audit events recorded yet.</p>
+                  ) : (
+                    <div className="space-y-2 max-h-40 overflow-y-auto text-xs">
+                      {(overview?.recent_audits || []).map((a) => (
+                        <div key={a.id} className="flex items-center justify-between border-b border-tejstitch-beige/60 pb-1.5">
+                          <span>
+                            <strong>{a.action}</strong> ({a.resource_type})
+                          </span>
+                          <span className="text-stone-500">{a.actor__full_name || 'System'}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </Card>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'users' && (
+            <div className="space-y-8">
+              {/* Verification Queue */}
+              <div className="space-y-3">
+                <h2 className="font-editorial text-2xl font-bold text-tejstitch-wine flex items-center gap-2">
+                  <ShieldCheck className="w-6 h-6" />
+                  Partner & SHG Verifications
+                </h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {verifications.map((item) => (
+                    <Card key={`${item.entity_type}_${item.id}`} className="p-4 bg-white flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <Badge variant="beige">{item.entity_type}</Badge>
+                          <Badge variant={item.verification_status === 'verified' ? 'success' : 'neutral'}>
+                            {item.verification_status}
+                          </Badge>
+                        </div>
+                        <p className="font-bold text-sm mt-1">{item.name}</p>
+                        <p className="text-xs text-stone-500">
+                          {item.city} • {item.phone}
+                        </p>
+                      </div>
+                      <div className="flex gap-2">
+                        {item.verification_status !== 'verified' && (
+                          <Button size="sm" onClick={() => handleReviewVerification(item.entity_type, item.id, 'verified')}>
+                            Approve
+                          </Button>
+                        )}
+                        {item.verification_status !== 'rejected' && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleReviewVerification(item.entity_type, item.id, 'rejected')}
+                          >
+                            Reject
+                          </Button>
+                        )}
+                      </div>
+                    </Card>
+                  ))}
+                </div>
+              </div>
+
+              {/* Users Directory */}
+              <div className="space-y-4">
+                <h2 className="font-editorial text-2xl font-bold text-tejstitch-wine">All Users</h2>
+                <div className="flex flex-wrap gap-3">
+                  <div className="relative flex-1 min-w-[220px]">
+                    <Search className="w-4 h-4 text-stone-400 absolute left-3 top-3.5" />
+                    <input
+                      value={userSearch}
+                      onChange={(e) => setUserSearch(e.target.value)}
+                      placeholder="Search name, phone, city..."
+                      className="w-full min-h-[44px] pl-9 pr-3 rounded-xl border border-tejstitch-beige bg-white text-sm"
+                    />
+                  </div>
+                  <select
+                    value={userRoleFilter}
+                    onChange={(e) => setUserRoleFilter(e.target.value)}
+                    className="min-h-[44px] px-3 rounded-xl border border-tejstitch-beige bg-white text-sm"
+                  >
+                    <option value="">All Roles</option>
+                    <option value="customer">Customer</option>
+                    <option value="tailor">Tailor</option>
+                    <option value="boutique">Boutique</option>
+                    <option value="delivery_agent">Delivery</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                </div>
+
+                <div className="space-y-2.5">
+                  {users.map((u) => (
+                    <Card key={u.id} className="p-4 bg-white flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <p className="font-bold text-sm">
+                          {u.full_name} <span className="text-xs font-normal text-stone-500">({u.role})</span>
+                        </p>
+                        <p className="text-xs text-stone-500">
+                          {u.phone} • {u.city}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Badge variant={u.is_active ? 'success' : 'neutral'}>
+                          {u.is_active ? 'Active' : 'Suspended'}
+                        </Badge>
+                        {u.role !== 'admin' && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setConfirmToggleUser(u)}
+                          >
+                            {u.is_active ? 'Suspend' : 'Reactivate'}
+                          </Button>
+                        )}
+                      </div>
+                    </Card>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'orders' && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-editorial text-2xl font-bold text-tejstitch-wine">Platform Order Monitor</h2>
+                <select
+                  value={orderStatusFilter}
+                  onChange={(e) => setOrderStatusFilter(e.target.value)}
+                  className="min-h-[42px] px-3 rounded-xl border border-tejstitch-beige bg-white text-sm"
+                >
+                  <option value="">All Statuses</option>
+                  <option value="requested">Requested</option>
+                  <option value="quotation_sent">Quotation Sent</option>
+                  <option value="stitching_in_progress">Stitching In Progress</option>
+                  <option value="ready_for_pickup">Ready for Pickup</option>
+                  <option value="delivered">Delivered</option>
+                </select>
+              </div>
+
+              {filteredOrders.map((ord) => (
+                <Card key={ord.id} className="p-5 bg-white space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="font-bold text-tejstitch-wine">{ord.order_number}</span>{' '}
+                      <Badge variant="wine">{ord.status.replace(/_/g, ' ')}</Badge>
+                      <p className="text-xs text-stone-600 mt-1">
+                        Customer: {ord.customer_name} • Tailor/Boutique: {ord.tailor_name || ord.boutique_name || '—'}
+                      </p>
+                    </div>
+                    <span className="font-bold text-tejstitch-charcoal">₹{ord.total_inr}</span>
+                  </div>
+
+                  {deliveryAgents.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-tejstitch-beige">
+                      <select
+                        value={selectedAgentByOrder[ord.id] || ''}
+                        onChange={(e) => setSelectedAgentByOrder((p) => ({ ...p, [ord.id]: e.target.value }))}
+                        className="min-h-[40px] px-3 rounded-xl border border-tejstitch-beige text-xs"
+                      >
+                        <option value="">Assign Delivery Agent...</option>
+                        {deliveryAgents.map((ag) => (
+                          <option key={ag.id} value={ag.id}>
+                            {ag.name} ({ag.city})
+                          </option>
+                        ))}
+                      </select>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={!selectedAgentByOrder[ord.id]}
+                        onClick={async () => {
+                          await assignOrderDelivery(ord.id, selectedAgentByOrder[ord.id]);
+                          showNotice(`Delivery assigned for ${ord.order_number}`);
+                          await loadAll();
+                        }}
+                      >
+                        Assign Delivery
+                      </Button>
+                    </div>
+                  )}
+                </Card>
+              ))}
+            </div>
+          )}
+
+          {activeTab === 'categories' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <Card className="lg:col-span-5 p-6 bg-white space-y-4">
+                <h2 className="font-editorial text-xl font-bold text-tejstitch-wine">Add Service Category</h2>
+                <form onSubmit={handleCreateCategory} className="space-y-3">
+                  <Input label="Name (English)" value={catName} onChange={(e) => setCatName(e.target.value)} />
+                  <Input label="Name (Telugu)" value={catNameTe} onChange={(e) => setCatNameTe(e.target.value)} />
+                  <Input label="Slug" value={catSlug} onChange={(e) => setCatSlug(e.target.value)} placeholder="pattu-blouse" />
+                  <Input label="Base Starting Price (₹)" type="number" value={catPrice} onChange={(e) => setCatPrice(e.target.value)} />
+                  <Button type="submit" className="w-full">Add Category</Button>
+                </form>
+              </Card>
+              <div className="lg:col-span-7 space-y-3">
+                {categories.map((c) => (
+                  <Card key={c.id} className="p-4 bg-white flex items-center justify-between">
+                    <div>
+                      <p className="font-bold text-sm">{c.name}</p>
+                      <p className="text-xs text-stone-500">{c.name_te} • {c.slug}</p>
+                    </div>
+                    <Badge variant="beige">₹{c.base_starting_price_inr}+</Badge>
+                  </Card>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'analytics' && (
+            <div className="space-y-6">
+              <h2 className="font-editorial text-2xl font-bold text-tejstitch-wine">Real Backend Analytics</h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <Card className="p-6 bg-white space-y-4">
+                  <h3 className="font-bold text-base text-tejstitch-charcoal">Orders by Date</h3>
+                  {(overview?.analytics.orders_by_day || []).length === 0 ? (
+                    <p className="text-sm text-stone-500">No order history recorded yet.</p>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {overview?.analytics.orders_by_day.map((row) => (
+                        <div key={row.day} className="space-y-1 text-xs">
+                          <div className="flex justify-between">
+                            <span>{row.day}</span>
+                            <span className="font-bold">
+                              {row.count} orders (₹{row.revenue_inr})
+                            </span>
+                          </div>
+                          <div className="h-2.5 rounded-full bg-tejstitch-beige overflow-hidden">
+                            <div
+                              className="h-full bg-tejstitch-wine rounded-full"
+                              style={{ width: `${Math.round((row.count / maxOrderDayCount) * 100)}%` }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </Card>
+
+                <Card className="p-6 bg-white space-y-4">
+                  <h3 className="font-bold text-base text-tejstitch-charcoal">Orders by Status</h3>
+                  {(overview?.analytics.orders_by_status || []).length === 0 ? (
+                    <p className="text-sm text-stone-500">No orders placed yet.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {overview?.analytics.orders_by_status.map((s) => (
+                        <div key={s.status} className="flex items-center justify-between text-sm p-2 rounded-lg bg-tejstitch-cream">
+                          <span className="font-medium">{s.status.replace(/_/g, ' ')}</span>
+                          <Badge variant="wine">{s.count}</Badge>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </Card>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'notifications' && <NotificationsPanel />}
+        </>
+      )}
+
+      <ConfirmDialog
+        open={Boolean(confirmToggleUser)}
+        title={confirmToggleUser?.is_active ? 'Suspend User Account?' : 'Reactivate User Account?'}
+        description={`Confirm account status change for ${confirmToggleUser?.full_name}.`}
+        onConfirm={async () => {
+          if (confirmToggleUser) {
+            await toggleAdminUserActive(confirmToggleUser.id);
+            setConfirmToggleUser(null);
+            showNotice('User account status updated.');
+            await loadAll();
+          }
+        }}
+        onCancel={() => setConfirmToggleUser(null)}
+      />
+    </DashboardShell>
+  );
+}
+
+export default function AdminDashboardPage() {
+  return (
+    <RoleGuard allowedRole="admin">
+      <AdminDashboardInner />
+    </RoleGuard>
+  );
+}

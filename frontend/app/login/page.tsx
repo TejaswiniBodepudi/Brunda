@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowLeft, LogIn } from 'lucide-react';
 import { useAuth } from '@/lib/auth/AuthContext';
+import { getDashboardPathForRole } from '@/lib/auth/routes';
 import { useI18n } from '@/lib/i18n';
 import { ApiError } from '@/lib/api/client';
 import { Button } from '@/components/ui/Button';
@@ -39,8 +40,8 @@ export default function LoginPage() {
   const onSubmit = async (values: LoginFormValues) => {
     setServerError(null);
     try {
-      await login(values);
-      router.push('/dashboard');
+      const loggedInUser = await login(values);
+      router.push(getDashboardPathForRole(loggedInUser.role));
     } catch (err) {
       if (err instanceof ApiError) {
         setServerError(err.message);

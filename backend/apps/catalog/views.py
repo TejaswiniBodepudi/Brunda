@@ -72,7 +72,11 @@ class TailorServiceManageViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated, IsTailor]
 
     def get_queryset(self):
-        return TailorService.objects.filter(tailor=self.request.user.tailor_profile).select_related("category")
+        return (
+            TailorService.objects.filter(tailor=self.request.user.tailor_profile)
+            .select_related("category")
+            .order_by("-created_at")
+        )
 
     def perform_create(self, serializer):
         serializer.save(tailor=self.request.user.tailor_profile)
