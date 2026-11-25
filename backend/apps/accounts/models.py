@@ -76,6 +76,9 @@ class User(AbstractBaseUser, PermissionsMixin, UUIDTimeStampedModel):
 
     is_phone_verified = models.BooleanField(default=False)
     is_email_verified = models.BooleanField(default=False)
+    whatsapp_opt_in = models.BooleanField(default=False)
+    sms_opt_in = models.BooleanField(default=False)
+    email_opt_in = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
 

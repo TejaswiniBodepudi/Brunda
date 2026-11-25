@@ -318,10 +318,15 @@ export async function processAdminRefund(refundId: string, decision: 'approve' |
   });
 }
 
-export async function uploadImageFile(file: File): Promise<string> {
+export async function uploadImageFile(
+  file: File,
+  options?: { visibility?: 'public' | 'private'; category?: string }
+): Promise<string> {
   const formData = new FormData();
   formData.append('file', file);
-  const res = await apiRequest<{ url: string }>('/uploads/image/', {
+  if (options?.visibility) formData.append('visibility', options.visibility);
+  if (options?.category) formData.append('category', options.category);
+  const res = await apiRequest<{ url: string; path: string; visibility: string }>('/uploads/image/', {
     method: 'POST',
     body: formData,
     retries: 0,
@@ -791,4 +796,80 @@ export async function assignOrderDelivery(orderId: string, agentId: string) {
     body: JSON.stringify({ agent_id: agentId }),
     retries: 0,
   });
+}
+
+// Phase 5: Notifications consent, Delivery logs, Maps & Health readiness
+export interface NotificationPreferencesData {
+  preferences: {
+    whatsapp_opt_in: boolean;
+    sms_opt_in: boolean;
+    email_opt_in: boolean;
+    preferred_language: 'en' | 'te' | 'hi';
+  };
+  providers: {
+    whatsapp: { configured: boolean; webhook_verification_configured: boolean; provider: string };
+    email: { configured: boolean; provider: string };
+    sms: { configured: boolean; provider: string };
+  };
+}
+
+export interface NotificationDeliveryLogItem {
+  id: string;
+  channel: string;
+  provider: string;
+  event_type: string;
+  template_name: string;
+  recipient_masked: string;
+  status: string;
+  attempt_count: number;
+  error_message: string;
+  created_at: string;
+}
+
+export async function fetchNotificationPreferences(): Promise<NotificationPreferencesData> {
+  return apiRequest<NotificationPreferencesData>('/notifications/preferences/');
+}
+
+export async function updateNotificationPreferences(
+  payload: Partial<NotificationPreferencesData['preferences']>
+): Promise<NotificationPreferencesData> {
+  return apiRequest<NotificationPreferencesData>('/notifications/preferences/', {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+    retries: 0,
+  });
+}
+
+export async function fetchNotificationDeliveryLogs(): Promise<NotificationDeliveryLogItem[]> {
+  return unpackList(
+    await apiRequest<PaginatedResponse<NotificationDeliveryLogItem> | NotificationDeliveryLogItem[]>(
+      '/notifications/delivery-logs/'
+    )
+  );
+}
+
+export interface MapsDistanceResult {
+  configured: boolean;
+  mode: 'google_maps' | 'fallback';
+  origin: string;
+  destination: string;
+  distance_km: number | null;
+  duration_minutes: number | null;
+  directions_url: string;
+}
+
+export async function estimateOrderRouteDistance(orderId: string): Promise<MapsDistanceResult> {
+  return apiRequest<MapsDistanceResult>('/maps/distance/', {
+    method: 'POST',
+    body: JSON.stringify({ order_id: orderId }),
+    retries: 0,
+  });
+}
+
+export async function fetchSystemIntegrationsHealth(): Promise<{
+  status: string;
+  database: { connected: boolean; engine: string };
+  integrations: Record<string, boolean>;
+}> {
+  return apiRequest('/health/');
 }

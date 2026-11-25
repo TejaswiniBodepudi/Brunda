@@ -15,9 +15,11 @@ import {
 import { useI18n } from '@/lib/i18n';
 import {
   DeliveryAssignmentItem,
+  estimateOrderRouteDistance,
   fetchDeliveryAssignments,
   fetchDeliveryOverview,
   fetchDeliverySelfProfile,
+  MapsDistanceResult,
   transitionDeliveryStatus,
   updateDeliverySelfProfile,
   uploadImageFile,
@@ -42,6 +44,7 @@ function DeliveryDashboardInner() {
   const [assignments, setAssignments] = useState<DeliveryAssignmentItem[]>([]);
   const [profile, setProfile] = useState<Awaited<ReturnType<typeof fetchDeliverySelfProfile>> | null>(null);
   const [proofUrls, setProofUrls] = useState<Record<string, string>>({});
+  const [routeEstimates, setRouteEstimates] = useState<Record<string, MapsDistanceResult>>({});
 
   const [vehicleType, setVehicleType] = useState('');
   const [vehicleNumber, setVehicleNumber] = useState('');
@@ -82,9 +85,9 @@ function DeliveryDashboardInner() {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const url = await uploadImageFile(file);
+      const url = await uploadImageFile(file, { visibility: 'private', category: 'delivery_proof' });
       setProofUrls((p) => ({ ...p, [deliveryId]: url }));
-      showNotice('Proof photo uploaded. Click Confirm Delivery to attach.');
+      showNotice('Proof photo uploaded securely. Click Confirm Delivery to attach.');
     } catch {
       showNotice('Upload failed. Use JPEG/PNG/WEBP under 5 MB.');
     }
@@ -97,6 +100,15 @@ function DeliveryDashboardInner() {
     });
     showNotice(`Delivery updated to ${toStatus.replace(/_/g, ' ')}`);
     await loadAll();
+  };
+
+  const handleEstimateRoute = async (deliveryId: string, orderId: string) => {
+    try {
+      const est = await estimateOrderRouteDistance(orderId);
+      setRouteEstimates((prev) => ({ ...prev, [deliveryId]: est }));
+    } catch {
+      showNotice('Route directions could not be computed for this order.');
+    }
   };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
@@ -239,6 +251,31 @@ function DeliveryDashboardInner() {
                         </div>
                       </div>
 
+                      {routeEstimates[d.id] && (
+                        <div className="rounded-xl border border-tejstitch-beige bg-tejstitch-cream/60 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <div className="space-y-0.5">
+                            <span className="font-bold text-tejstitch-wine">
+                              {routeEstimates[d.id].mode === 'google_maps'
+                                ? 'Google Maps Route'
+                                : 'Map Directions Fallback'}
+                            </span>
+                            <p className="text-stone-600">
+                              {routeEstimates[d.id].distance_km !== null
+                                ? `${routeEstimates[d.id].distance_km} km • ~${routeEstimates[d.id].duration_minutes} mins`
+                                : 'Open full route directions below (Maps API key unconfigured).'}
+                            </p>
+                          </div>
+                          <a
+                            href={routeEstimates[d.id].directions_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 font-semibold text-tejstitch-wine underline"
+                          >
+                            Open Directions <ExternalLink className="w-3 h-3" />
+                          </a>
+                        </div>
+                      )}
+
                       {d.status !== 'delivered' && (
                         <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-tejstitch-beige">
                           {nextSteps.map((st) => (
@@ -246,6 +283,14 @@ function DeliveryDashboardInner() {
                               {st.label}
                             </Button>
                           ))}
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleEstimateRoute(d.id, d.order)}
+                          >
+                            Route Estimate
+                          </Button>
                           <label className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-xl border border-tejstitch-beige text-xs font-semibold cursor-pointer hover:bg-tejstitch-cream">
                             <Upload className="w-3.5 h-3.5 text-tejstitch-wine" />
                             <span>{proofUrls[d.id] ? 'Proof Ready' : 'Upload Proof'}</span>

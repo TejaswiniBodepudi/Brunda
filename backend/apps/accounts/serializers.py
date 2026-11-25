@@ -41,6 +41,9 @@ class UserSerializer(serializers.ModelSerializer):
             "avatar_url",
             "is_phone_verified",
             "is_email_verified",
+            "whatsapp_opt_in",
+            "sms_opt_in",
+            "email_opt_in",
             "created_at",
         ]
         read_only_fields = ["id", "role", "is_phone_verified", "is_email_verified", "created_at"]

@@ -138,12 +138,13 @@ class OrderViewSet(viewsets.ModelViewSet):
         )
         notify_user(
             recipient=order.customer,
-            event_type=Notification.EventType.NEW_ORDER,
+            event_type=Notification.EventType.QUOTATION_SENT,
             title_en=f"Quotation received for {order.order_number}",
             title_te=f"{order.order_number} కోసం ధర అంచనా వచ్చింది",
             body_en=f"Tailor quoted ₹{quoted_amount}. Review and approve in your dashboard.",
             body_te=f"టైలర్ ₹{quoted_amount} కోట్ పంపారు. మీ డ్యాష్‌బోర్డ్‌లో ఆమోదించండి.",
-            metadata={"order_id": str(order.id)},
+            metadata={"order_id": str(order.id), "order_number": order.order_number},
+            dedupe_key=f"quotation_sent:{order.id}:{order.quotation_sent_at}",
         )
         return Response(OrderSerializer(order, context={"request": request}).data, status=status.HTTP_200_OK)
 
@@ -197,12 +198,12 @@ class OrderViewSet(viewsets.ModelViewSet):
         if order.tailor:
             notify_user(
                 recipient=order.tailor.user,
-                event_type=Notification.EventType.ORDER_ACCEPTED if decision == "approve" else Notification.EventType.ORDER_REJECTED,
+                event_type=Notification.EventType.QUOTATION_APPROVED if decision == "approve" else Notification.EventType.ORDER_REJECTED,
                 title_en=f"Quotation {decision}d: {order.order_number}",
                 title_te=f"కొటేషన్ {'ఆమోదించబడింది' if decision == 'approve' else 'తిరస్కరించబడింది'}: {order.order_number}",
                 body_en=note,
                 body_te=note,
-                metadata={"order_id": str(order.id)},
+                metadata={"order_id": str(order.id), "order_number": order.order_number},
             )
         return Response(OrderSerializer(order, context={"request": request}).data, status=status.HTTP_200_OK)
 
@@ -333,14 +334,24 @@ class OrderViewSet(viewsets.ModelViewSet):
             order.tailor.save(update_fields=["completed_orders_count", "updated_at"])
 
         if user != order.customer:
+            status_event_map = {
+                OrderStatus.STITCHING_STARTED: Notification.EventType.STITCHING_STARTED,
+                OrderStatus.STITCHING_COMPLETED: Notification.EventType.STITCHING_COMPLETED,
+                OrderStatus.READY_FOR_PICKUP: Notification.EventType.PICKUP_SCHEDULED,
+                OrderStatus.PICKED_UP: Notification.EventType.PICKUP_SCHEDULED,
+                OrderStatus.OUT_FOR_DELIVERY: Notification.EventType.OUT_FOR_DELIVERY,
+                OrderStatus.DELIVERED: Notification.EventType.DELIVERED,
+                OrderStatus.CANCELLED: Notification.EventType.ORDER_CANCELLED,
+            }
             notify_user(
                 recipient=order.customer,
-                event_type=Notification.EventType.STITCHING_STARTED,
+                event_type=status_event_map.get(next_status, Notification.EventType.STITCHING_STARTED),
                 title_en=f"Order {order.order_number} updated: {next_status.replace('_', ' ').title()}",
                 title_te=f"ఆర్డర్ {order.order_number} స్థితి మారింది",
                 body_en=note or f"Status moved from {previous} to {next_status}.",
                 body_te=note or f"కొత్త స్థితి: {next_status}.",
-                metadata={"order_id": str(order.id)},
+                metadata={"order_id": str(order.id), "order_number": order.order_number},
+                dedupe_key=f"order_transition:{order.id}:{previous}:{next_status}",
             )
         return Response(OrderSerializer(order, context={"request": request}).data, status=status.HTTP_200_OK)
 

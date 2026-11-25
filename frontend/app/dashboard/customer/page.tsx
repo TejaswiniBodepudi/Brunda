@@ -48,6 +48,7 @@ import { apiRequest } from '@/lib/api/client';
 import { RoleGuard } from '@/components/dashboard/RoleGuard';
 import { DashboardNavItem, DashboardShell } from '@/components/dashboard/DashboardShell';
 import { NotificationsPanel } from '@/components/dashboard/NotificationsPanel';
+import { NotificationConsentCard } from '@/components/dashboard/NotificationConsentCard';
 import { ConfirmDialog } from '@/components/dashboard/ConfirmDialog';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
@@ -207,7 +208,10 @@ function CustomerDashboardInner() {
     if (!file) return;
     setUploadingRef(true);
     try {
-      const url = await uploadImageFile(file);
+      const url = await uploadImageFile(file, {
+        visibility: 'private',
+        category: 'reference_design',
+      });
       if (attachOrderId) {
         await addOrderReferenceImage(attachOrderId, url);
         showNotice('Reference photo attached to order.');
@@ -955,25 +959,28 @@ function CustomerDashboardInner() {
 
           {/* PROFILE & HELP */}
           {activeTab === 'profile' && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <Card className="p-6 bg-white space-y-4">
-                <h2 className="font-editorial text-xl font-bold text-tejstitch-wine">{t.dashboards.profile}</h2>
-                <form onSubmit={handleSaveProfile} className="space-y-3">
-                  <Input label="Full Name" value={pName} onChange={(e) => setPName(e.target.value)} />
-                  <Input label="City" value={pCity} onChange={(e) => setPCity(e.target.value)} />
-                  <Button type="submit">Update Profile</Button>
-                </form>
-              </Card>
-              <Card className="p-6 bg-white space-y-3">
-                <h2 className="font-editorial text-xl font-bold text-tejstitch-wine flex items-center gap-2">
-                  <HelpCircle className="w-5 h-5" />
-                  {t.dashboards.help}
-                </h2>
-                <p className="text-sm text-stone-600">Need help with measurements or an order in Guntur?</p>
-                <Link href="/contact">
-                  <Button variant="outline">Open Support Desk</Button>
-                </Link>
-              </Card>
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <Card className="p-6 bg-white space-y-4">
+                  <h2 className="font-editorial text-xl font-bold text-tejstitch-wine">{t.dashboards.profile}</h2>
+                  <form onSubmit={handleSaveProfile} className="space-y-3">
+                    <Input label="Full Name" value={pName} onChange={(e) => setPName(e.target.value)} />
+                    <Input label="City" value={pCity} onChange={(e) => setPCity(e.target.value)} />
+                    <Button type="submit">Update Profile</Button>
+                  </form>
+                </Card>
+                <Card className="p-6 bg-white space-y-3">
+                  <h2 className="font-editorial text-xl font-bold text-tejstitch-wine flex items-center gap-2">
+                    <HelpCircle className="w-5 h-5" />
+                    {t.dashboards.help}
+                  </h2>
+                  <p className="text-sm text-stone-600">Need help with measurements or an order in Guntur?</p>
+                  <Link href="/contact">
+                    <Button variant="outline">Open Support Desk</Button>
+                  </Link>
+                </Card>
+              </div>
+              <NotificationConsentCard />
             </div>
           )}
         </>

@@ -20,8 +20,11 @@ import {
   fetchAdminOverview,
   fetchAdminUsers,
   fetchAdminVerifications,
+  fetchNotificationDeliveryLogs,
   fetchOrders,
   fetchRefundList,
+  fetchSystemIntegrationsHealth,
+  NotificationDeliveryLogItem,
   OrderRecord,
   processAdminRefund,
   reviewAdminVerification,
@@ -51,6 +54,11 @@ function AdminDashboardInner() {
   const [categories, setCategories] = useState<ServiceCategory[]>([]);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [refunds, setRefunds] = useState<Awaited<ReturnType<typeof fetchRefundList>>>([]);
+  const [deliveryLogs, setDeliveryLogs] = useState<NotificationDeliveryLogItem[]>([]);
+  const [healthIntegrations, setHealthIntegrations] = useState<{
+    database: { connected: boolean; engine: string };
+    integrations: Record<string, boolean>;
+  } | null>(null);
 
   const [userSearch, setUserSearch] = useState('');
   const [userRoleFilter, setUserRoleFilter] = useState('');
@@ -71,13 +79,15 @@ function AdminDashboardInner() {
     setLoading(true);
     setError(null);
     try {
-      const [ov, usrs, vers, cats, ords, refs] = await Promise.all([
+      const [ov, usrs, vers, cats, ords, refs, dLogs, health] = await Promise.all([
         fetchAdminOverview(),
         fetchAdminUsers({ role: userRoleFilter || undefined, search: userSearch || undefined }),
         fetchAdminVerifications(),
         fetchAdminCategories(),
         fetchOrders(),
         fetchRefundList(),
+        fetchNotificationDeliveryLogs().catch(() => []),
+        fetchSystemIntegrationsHealth().catch(() => null),
       ]);
       setOverview(ov);
       setUsers(usrs);
@@ -85,6 +95,8 @@ function AdminDashboardInner() {
       setCategories(cats);
       setOrders(ords);
       setRefunds(refs);
+      setDeliveryLogs(dLogs);
+      if (health) setHealthIntegrations(health);
     } catch {
       setError('Could not load Admin HQ data.');
     } finally {
@@ -221,6 +233,58 @@ function AdminDashboardInner() {
                   )}
                 </Card>
               </div>
+
+              {healthIntegrations && (
+                <Card className="p-6 bg-white space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="font-editorial text-xl font-bold text-tejstitch-wine">
+                      External Integrations & Readiness
+                    </h3>
+                    <Badge variant={healthIntegrations.database.connected ? 'success' : 'neutral'}>
+                      DB: {healthIntegrations.database.engine} (
+                      {healthIntegrations.database.connected ? 'connected' : 'offline'})
+                    </Badge>
+                  </div>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                    {Object.entries(healthIntegrations.integrations).map(([key, configured]) => (
+                      <div
+                        key={key}
+                        className="rounded-xl border border-tejstitch-beige bg-tejstitch-cream/50 p-3 flex items-center justify-between gap-2"
+                      >
+                        <span className="font-semibold text-tejstitch-charcoal capitalize">
+                          {key.replace(/_configured$/, '').replace(/_/g, ' ')}
+                        </span>
+                        <Badge variant={configured ? 'success' : 'neutral'}>
+                          {configured ? 'Configured' : 'Unconfigured'}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+
+                  {deliveryLogs.length > 0 && (
+                    <div className="pt-2 space-y-2">
+                      <h4 className="text-xs font-bold uppercase text-stone-500">
+                        Recent External Notification Logs ({deliveryLogs.length})
+                      </h4>
+                      <div className="space-y-1.5 max-h-36 overflow-y-auto text-xs">
+                        {deliveryLogs.slice(0, 8).map((dl) => (
+                          <div
+                            key={dl.id}
+                            className="flex flex-wrap items-center justify-between gap-2 border-b border-tejstitch-beige/60 pb-1.5"
+                          >
+                            <span>
+                              <strong>{dl.channel}</strong> • {dl.event_type} → {dl.recipient_masked || 'user'}
+                            </span>
+                            <Badge variant={dl.status === 'delivered' || dl.status === 'sent' ? 'success' : 'neutral'}>
+                              {dl.status}
+                            </Badge>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </Card>
+              )}
             </div>
           )}
 
