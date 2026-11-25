@@ -21,7 +21,9 @@ import {
   fetchAdminUsers,
   fetchAdminVerifications,
   fetchOrders,
+  fetchRefundList,
   OrderRecord,
+  processAdminRefund,
   reviewAdminVerification,
   toggleAdminUserActive,
 } from '@/lib/api/dashboards';
@@ -48,6 +50,7 @@ function AdminDashboardInner() {
   const [verifications, setVerifications] = useState<Awaited<ReturnType<typeof fetchAdminVerifications>>['items']>([]);
   const [categories, setCategories] = useState<ServiceCategory[]>([]);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [refunds, setRefunds] = useState<Awaited<ReturnType<typeof fetchRefundList>>>([]);
 
   const [userSearch, setUserSearch] = useState('');
   const [userRoleFilter, setUserRoleFilter] = useState('');
@@ -68,18 +71,20 @@ function AdminDashboardInner() {
     setLoading(true);
     setError(null);
     try {
-      const [ov, usrs, vers, cats, ords] = await Promise.all([
+      const [ov, usrs, vers, cats, ords, refs] = await Promise.all([
         fetchAdminOverview(),
         fetchAdminUsers({ role: userRoleFilter || undefined, search: userSearch || undefined }),
         fetchAdminVerifications(),
         fetchAdminCategories(),
         fetchOrders(),
+        fetchRefundList(),
       ]);
       setOverview(ov);
       setUsers(usrs);
       setVerifications(vers.items);
       setCategories(cats);
       setOrders(ords);
+      setRefunds(refs);
     } catch {
       setError('Could not load Admin HQ data.');
     } finally {
@@ -383,6 +388,51 @@ function AdminDashboardInner() {
                   )}
                 </Card>
               ))}
+
+              <div className="pt-6 space-y-3">
+                <h3 className="font-editorial text-xl font-bold text-tejstitch-wine">Refund Requests ({refunds.length})</h3>
+                {refunds.length === 0 ? (
+                  <Card className="p-4 bg-white text-sm text-stone-500">No refund requests recorded.</Card>
+                ) : (
+                  refunds.map((rf) => (
+                    <Card key={rf.id} className="p-4 bg-white flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <p className="font-bold text-sm text-tejstitch-wine">
+                          {rf.order_number} • ₹{rf.amount_inr}
+                        </p>
+                        <p className="text-xs text-stone-600">
+                          Reason: {rf.reason} • Status: <strong>{rf.status}</strong>
+                        </p>
+                      </div>
+                      {rf.status === 'requested' && (
+                        <div className="flex gap-2">
+                          <Button
+                            size="sm"
+                            onClick={async () => {
+                              await processAdminRefund(rf.id, 'approve');
+                              showNotice(`Refund processed for ${rf.order_number}`);
+                              await loadAll();
+                            }}
+                          >
+                            Approve & Process
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={async () => {
+                              await processAdminRefund(rf.id, 'reject');
+                              showNotice(`Refund declined for ${rf.order_number}`);
+                              await loadAll();
+                            }}
+                          >
+                            Reject
+                          </Button>
+                        </div>
+                      )}
+                    </Card>
+                  ))
+                )}
+              </div>
             </div>
           )}
 

@@ -1,13 +1,14 @@
 from decimal import Decimal, InvalidOperation
-from django.conf import settings
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
-from rest_framework import permissions, status, viewsets
+from rest_framework import generics, permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.models import AuditLog, UserRole
+from apps.accounts.models import Address, AuditLog, UserRole
+from apps.accounts.permissions import IsCustomer
 from apps.engagement.models import Notification
 from apps.engagement.services import notify_user
 from .models import (
@@ -17,8 +18,10 @@ from .models import (
     OrderStatus,
     OrderStatusHistory,
     Payment,
+    Refund,
 )
-from .serializers import DeliveryAssignmentSerializer, OrderSerializer, PaymentSerializer
+from .serializers import DeliveryAssignmentSerializer, OrderSerializer, RefundSerializer
+from .services import create_boutique_checkout_order, restore_order_inventory
 
 
 ROLE_ALLOWED_ORDER_TARGETS: dict[str, set[str]] = {
@@ -43,6 +46,8 @@ ROLE_ALLOWED_ORDER_TARGETS: dict[str, set[str]] = {
         OrderStatus.REJECTED,
     },
     UserRole.BOUTIQUE: {
+        OrderStatus.ORDER_CONFIRMED,
+        OrderStatus.PROCESSING,
         OrderStatus.ACCEPTED,
         OrderStatus.READY_FOR_PICKUP,
         OrderStatus.PICKUP_SCHEDULED,
@@ -66,7 +71,7 @@ class OrderViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         user = self.request.user
         base = (
-            Order.objects.prefetch_related("items", "status_history", "measurement_profile__values")
+            Order.objects.prefetch_related("items", "status_history", "measurement_profile__values", "payments", "refunds")
             .select_related(
                 "customer",
                 "tailor",
@@ -85,7 +90,9 @@ class OrderViewSet(viewsets.ModelViewSet):
         if user.role == UserRole.TAILOR and hasattr(user, "tailor_profile"):
             return base.filter(tailor=user.tailor_profile)
         if user.role == UserRole.BOUTIQUE and hasattr(user, "boutique_profile"):
-            return base.filter(boutique=user.boutique_profile)
+            return base.filter(
+                Q(boutique=user.boutique_profile) | Q(items__boutique=user.boutique_profile)
+            ).distinct()
         return base.filter(customer=user)
 
     @action(detail=True, methods=["post"], url_path="quote")
@@ -213,6 +220,53 @@ class OrderViewSet(viewsets.ModelViewSet):
         order.save(update_fields=["reference_image_urls", "updated_at"])
         return Response(OrderSerializer(order, context={"request": request}).data, status=status.HTTP_200_OK)
 
+    @action(detail=True, methods=["post"], url_path="request-refund")
+    @transaction.atomic
+    def request_refund(self, request, pk=None):
+        """Customer or Admin initiates a refund request for a paid order (prevents duplicates)."""
+        order = self.get_object()
+        if order.customer != request.user and request.user.role != UserRole.ADMIN:
+            return Response({"detail": "Only the customer or admin can request a refund."}, status=status.HTTP_403_FORBIDDEN)
+
+        paid_payment = order.payments.filter(status=Payment.PaymentStatus.PAID).first()
+        if not paid_payment:
+            return Response({"detail": "Cannot request refund for an unpaid order."}, status=status.HTTP_400_BAD_REQUEST)
+
+        if order.refunds.filter(status__in={Refund.RefundStatus.REQUESTED, Refund.RefundStatus.APPROVED, Refund.RefundStatus.PROCESSED}).exists():
+            return Response({"detail": "A refund request already exists for this order."}, status=status.HTTP_400_BAD_REQUEST)
+
+        reason = (request.data.get("reason") or "Customer requested refund").strip()
+        refund = Refund.objects.create(
+            payment=paid_payment,
+            order=order,
+            amount_inr=paid_payment.amount_inr,
+            reason=reason,
+            status=Refund.RefundStatus.REQUESTED,
+        )
+        if order.can_transition_to(OrderStatus.REFUND_INITIATED):
+            prev = order.status
+            order.status = OrderStatus.REFUND_INITIATED
+            order.save(update_fields=["status", "updated_at"])
+            OrderStatusHistory.objects.create(
+                order=order, from_status=prev, to_status=OrderStatus.REFUND_INITIATED, changed_by=request.user, note=reason
+            )
+        AuditLog.objects.create(
+            actor=request.user,
+            action="refund_requested",
+            resource_type="refund",
+            resource_id=str(refund.id),
+            metadata={"order_id": str(order.id)},
+        )
+        notify_user(
+            recipient=order.customer,
+            event_type=Notification.EventType.REFUND_UPDATE,
+            title_en=f"Refund initiated for {order.order_number}",
+            title_te=f"{order.order_number} రీఫండ్ అభ్యర్థన నమోదైంది",
+            body_en=f"Refund request for ₹{refund.amount_inr} is under review.",
+            body_te=f"₹{refund.amount_inr} రీఫండ్ అభ్యర్థన పరిశీలనలో ఉంది.",
+        )
+        return Response(RefundSerializer(refund).data, status=status.HTTP_201_CREATED)
+
     @action(detail=True, methods=["post"], url_path="transition")
     @transaction.atomic
     def transition(self, request, pk=None):
@@ -237,6 +291,18 @@ class OrderViewSet(viewsets.ModelViewSet):
                     status=status.HTTP_403_FORBIDDEN,
                 )
 
+        # Boutique cannot fulfill an unpaid boutique purchase order before payment_confirmed
+        if (
+            user.role == UserRole.BOUTIQUE
+            and order.order_type == Order.OrderType.BOUTIQUE
+            and order.status in {OrderStatus.PENDING_PAYMENT, OrderStatus.PAYMENT_FAILED}
+            and next_status in {OrderStatus.ORDER_CONFIRMED, OrderStatus.PROCESSING, OrderStatus.READY_FOR_PICKUP}
+        ):
+            return Response(
+                {"detail": "Boutique orders cannot be confirmed before payment verification."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         previous = order.status
         order.status = next_status
         order.save(update_fields=["status", "updated_at"])
@@ -250,6 +316,14 @@ class OrderViewSet(viewsets.ModelViewSet):
             resource_id=str(order.id),
             metadata={"from": previous, "to": next_status},
         )
+
+        if next_status == OrderStatus.CANCELLED:
+            restore_order_inventory(order)
+            Commission.objects.filter(order=order).update(
+                gross_amount_inr=Decimal("0.00"),
+                platform_fee_inr=Decimal("0.00"),
+                partner_net_inr=Decimal("0.00"),
+            )
 
         if next_status in {OrderStatus.DELIVERED, OrderStatus.COMPLETED} and order.tailor and previous not in {
             OrderStatus.DELIVERED,
@@ -269,6 +343,47 @@ class OrderViewSet(viewsets.ModelViewSet):
                 metadata={"order_id": str(order.id)},
             )
         return Response(OrderSerializer(order, context={"request": request}).data, status=status.HTTP_200_OK)
+
+
+class BoutiqueCheckoutView(APIView):
+    """Authoritative server-side boutique checkout reading DB cart, stock, and address."""
+
+    permission_classes = [permissions.IsAuthenticated, IsCustomer]
+
+    def post(self, request):
+        address_id = request.data.get("address_id")
+        coupon_code = request.data.get("coupon_code") or ""
+        idempotency_key = (request.data.get("idempotency_key") or "").strip() or None
+
+        address = Address.objects.filter(id=address_id, user=request.user).first()
+        if not address:
+            return Response({"detail": "Please select a valid saved delivery address."}, status=status.HTTP_400_BAD_REQUEST)
+
+        order, created = create_boutique_checkout_order(
+            customer=request.user,
+            address=address,
+            coupon_code=coupon_code,
+            idempotency_key=idempotency_key,
+        )
+        return Response(
+            {
+                "order": OrderSerializer(order, context={"request": request}).data,
+                "created": created,
+            },
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
+
+
+class RefundListView(generics.ListAPIView):
+    serializer_class = RefundSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        base = Refund.objects.select_related("order", "payment").order_by("-created_at")
+        if user.role == UserRole.ADMIN:
+            return base
+        return base.filter(order__customer=user)
 
 
 class DeliveryAssignmentViewSet(viewsets.ReadOnlyModelViewSet):
@@ -321,7 +436,6 @@ class DeliveryAssignmentViewSet(viewsets.ReadOnlyModelViewSet):
                 delivery.agent.save(update_fields=["total_deliveries", "updated_at"])
         delivery.save()
 
-        # Sync parent Order status safely when valid
         order = delivery.order
         order_sync_map = {
             Delivery.DeliveryStatus.PICKED_UP: OrderStatus.PICKED_UP,
@@ -352,39 +466,3 @@ class DeliveryAssignmentViewSet(viewsets.ReadOnlyModelViewSet):
             metadata={"order_id": str(order.id), "delivery_id": str(delivery.id)},
         )
         return Response(DeliveryAssignmentSerializer(delivery).data, status=status.HTTP_200_OK)
-
-
-class InitiatePaymentPlaceholderView(APIView):
-    """Creates a server-side payment record; clearly marks test/placeholder mode when Razorpay keys are unset."""
-
-    permission_classes = [permissions.IsAuthenticated]
-
-    def post(self, request):
-        order_id = request.data.get("order_id")
-        order = Order.objects.filter(id=order_id, customer=request.user).first()
-        if not order:
-            return Response({"detail": "Order not found."}, status=status.HTTP_404_NOT_FOUND)
-
-        razorpay_ready = bool(
-            settings.RAZORPAY_KEY_ID
-            and settings.RAZORPAY_KEY_SECRET
-            and not settings.RAZORPAY_KEY_ID.endswith("placeholder")
-        )
-        provider = Payment.PaymentProvider.RAZORPAY if razorpay_ready else Payment.PaymentProvider.DEV_PLACEHOLDER
-        payment = Payment.objects.create(
-            order=order,
-            customer=request.user,
-            provider=provider,
-            provider_order_id=f"dev_order_{order.order_number}" if not razorpay_ready else "",
-            amount_inr=order.total_inr,
-            status=Payment.PaymentStatus.INITIATED,
-            raw_metadata={"mode": "live_test" if razorpay_ready else "placeholder_until_razorpay_keys_configured"},
-        )
-        return Response(
-            {
-                "payment": PaymentSerializer(payment).data,
-                "integration_mode": "razorpay" if razorpay_ready else "placeholder",
-                "note": "Configure RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET to enable Razorpay checkout.",
-            },
-            status=status.HTTP_201_CREATED,
-        )

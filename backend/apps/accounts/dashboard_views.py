@@ -35,6 +35,11 @@ class CustomerDashboardOverviewView(APIView):
         orders = Order.objects.filter(customer=user)
         active_statuses = {
             OrderStatus.PLACED,
+            OrderStatus.PENDING_PAYMENT,
+            OrderStatus.PAYMENT_FAILED,
+            OrderStatus.PAYMENT_CONFIRMED,
+            OrderStatus.ORDER_CONFIRMED,
+            OrderStatus.PROCESSING,
             OrderStatus.REQUESTED,
             OrderStatus.QUOTATION_SENT,
             OrderStatus.CUSTOMER_APPROVED,
@@ -256,7 +261,10 @@ class BoutiqueDashboardOverviewView(APIView):
         )
         orders = Order.objects.filter(boutique=boutique)
         sales_total = (
-            orders.filter(status__in={OrderStatus.DELIVERED, OrderStatus.COMPLETED}).aggregate(t=Sum("total_inr"))["t"]
+            orders.filter(
+                status__in={OrderStatus.DELIVERED, OrderStatus.COMPLETED},
+                payments__status="paid",
+            ).aggregate(t=Sum("total_inr"))["t"]
             or Decimal("0.00")
         )
         return Response(
@@ -264,9 +272,11 @@ class BoutiqueDashboardOverviewView(APIView):
                 "total_products": products.count(),
                 "active_products": products.filter(is_active=True).count(),
                 "out_of_stock_products": out_of_stock_products,
-                "new_orders_count": orders.filter(status__in={OrderStatus.PLACED, OrderStatus.PAYMENT_VERIFIED}).count(),
+                "new_orders_count": orders.filter(
+                    status__in={OrderStatus.PLACED, OrderStatus.PAYMENT_CONFIRMED, OrderStatus.PAYMENT_VERIFIED, OrderStatus.ORDER_CONFIRMED}
+                ).count(),
                 "processing_orders_count": orders.filter(
-                    status__in={OrderStatus.ACCEPTED, OrderStatus.READY_FOR_PICKUP, OrderStatus.PICKUP_SCHEDULED}
+                    status__in={OrderStatus.ACCEPTED, OrderStatus.PROCESSING, OrderStatus.READY_FOR_PICKUP, OrderStatus.PICKUP_SCHEDULED}
                 ).count(),
                 "total_sales_inr": str(sales_total),
                 "verification_status": boutique.verification_status,
@@ -381,9 +391,20 @@ class AdminOverviewView(APIView):
         total_orders = Order.objects.count()
         completed_orders = Order.objects.filter(status__in={OrderStatus.DELIVERED, OrderStatus.COMPLETED})
         active_orders = Order.objects.exclude(
-            status__in={OrderStatus.DELIVERED, OrderStatus.COMPLETED, OrderStatus.CANCELLED, OrderStatus.REJECTED}
+            status__in={
+                OrderStatus.DELIVERED,
+                OrderStatus.COMPLETED,
+                OrderStatus.CANCELLED,
+                OrderStatus.REJECTED,
+                OrderStatus.PAYMENT_FAILED,
+                OrderStatus.REFUNDED,
+            }
         )
-        gmv = completed_orders.aggregate(t=Sum("total_inr"))["t"] or Decimal("0.00")
+        gmv = (
+            completed_orders.exclude(status__in={OrderStatus.PENDING_PAYMENT, OrderStatus.PAYMENT_FAILED, OrderStatus.REFUNDED})
+            .aggregate(t=Sum("total_inr"))["t"]
+            or Decimal("0.00")
+        )
         commission_total = (
             Commission.objects.filter(order__status__in={OrderStatus.DELIVERED, OrderStatus.COMPLETED}).aggregate(
                 t=Sum("platform_fee_inr")

@@ -14,6 +14,7 @@ from .models import (
     OrderStatus,
     OrderStatusHistory,
     Payment,
+    Refund,
 )
 
 
@@ -22,16 +23,60 @@ class OrderItemSerializer(serializers.ModelSerializer):
         model = OrderItem
         fields = [
             "id",
+            "boutique",
             "tailor_service",
             "product",
             "variant",
             "item_title",
+            "product_name_snapshot",
+            "variant_snapshot",
             "quantity",
             "unit_price_inr",
             "line_total_inr",
             "customization_spec",
         ]
         read_only_fields = ["id", "line_total_inr"]
+
+
+class PaymentSerializer(serializers.ModelSerializer):
+    order_number = serializers.CharField(source="order.order_number", read_only=True)
+
+    class Meta:
+        model = Payment
+        fields = [
+            "id",
+            "order",
+            "order_number",
+            "provider",
+            "provider_order_id",
+            "provider_payment_id",
+            "amount_inr",
+            "currency",
+            "status",
+            "verified_at",
+            "created_at",
+        ]
+        read_only_fields = fields
+
+
+class RefundSerializer(serializers.ModelSerializer):
+    order_number = serializers.CharField(source="order.order_number", read_only=True)
+
+    class Meta:
+        model = Refund
+        fields = [
+            "id",
+            "payment",
+            "order",
+            "order_number",
+            "amount_inr",
+            "reason",
+            "status",
+            "provider_refund_id",
+            "processed_at",
+            "created_at",
+        ]
+        read_only_fields = fields
 
 
 class OrderStatusHistorySerializer(serializers.ModelSerializer):
@@ -50,6 +95,8 @@ class OrderSerializer(serializers.ModelSerializer):
     commission_detail = serializers.SerializerMethodField()
     pickup_address_text = serializers.SerializerMethodField()
     delivery_address_text = serializers.SerializerMethodField()
+    payments = PaymentSerializer(many=True, read_only=True)
+    refunds = RefundSerializer(many=True, read_only=True)
 
     class Meta:
         model = Order
@@ -68,6 +115,7 @@ class OrderSerializer(serializers.ModelSerializer):
             "pickup_address_text",
             "delivery_address",
             "delivery_address_text",
+            "delivery_address_snapshot",
             "order_type",
             "garment_type",
             "status",
@@ -82,6 +130,8 @@ class OrderSerializer(serializers.ModelSerializer):
             "quotation_sent_at",
             "quotation_approved_at",
             "commission_detail",
+            "payments",
+            "refunds",
             "is_draft",
             "scheduled_pickup_slot",
             "estimated_due_date",
@@ -150,6 +200,9 @@ class OrderSerializer(serializers.ModelSerializer):
         return f"{addr.line1}, {addr.area or addr.city}, {addr.city} - {addr.pincode}"
 
     def get_delivery_address_text(self, obj: Order) -> str:
+        snap = obj.delivery_address_snapshot
+        if snap and isinstance(snap, dict) and snap.get("line1"):
+            return f"{snap.get('line1')}, {snap.get('area') or snap.get('city')}, {snap.get('city')} - {snap.get('pincode')}"
         addr = obj.delivery_address
         if not addr:
             return ""
@@ -249,23 +302,6 @@ class OrderSerializer(serializers.ModelSerializer):
             )
 
         return order
-
-
-class PaymentSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Payment
-        fields = [
-            "id",
-            "order",
-            "provider",
-            "provider_order_id",
-            "amount_inr",
-            "currency",
-            "status",
-            "verified_at",
-            "created_at",
-        ]
-        read_only_fields = fields
 
 
 class DeliveryAssignmentSerializer(serializers.ModelSerializer):

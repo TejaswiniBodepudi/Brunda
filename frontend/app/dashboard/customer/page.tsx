@@ -33,8 +33,12 @@ import {
   fetchCustomerOverview,
   fetchMeasurementProfiles,
   fetchOrders,
+  fetchPaymentHistory,
+  fetchRefundList,
+  initiateOrderPayment,
   MeasurementProfileItem,
   OrderRecord,
+  requestOrderRefund,
   respondToQuotation,
   transitionOrderStatus,
   uploadImageFile,
@@ -89,6 +93,8 @@ function CustomerDashboardInner() {
   const [addresses, setAddresses] = useState<AddressItem[]>([]);
   const [categories, setCategories] = useState<ServiceCategory[]>([]);
   const [tailors, setTailors] = useState<TailorItem[]>([]);
+  const [payments, setPayments] = useState<Awaited<ReturnType<typeof fetchPaymentHistory>>>([]);
+  const [refunds, setRefunds] = useState<Awaited<ReturnType<typeof fetchRefundList>>>([]);
 
   // Measurement form
   const [mName, setMName] = useState('My Measurements');
@@ -129,13 +135,15 @@ function CustomerDashboardInner() {
     setLoading(true);
     setError(null);
     try {
-      const [ov, ords, meas, addrs, cats, tlrs] = await Promise.all([
+      const [ov, ords, meas, addrs, cats, tlrs, pays, refs] = await Promise.all([
         fetchCustomerOverview(),
         fetchOrders(),
         fetchMeasurementProfiles(),
         fetchAddresses(),
         fetchCategories(),
         fetchTailors(),
+        fetchPaymentHistory(),
+        fetchRefundList(),
       ]);
       setOverview(ov);
       setOrders(ords);
@@ -143,6 +151,8 @@ function CustomerDashboardInner() {
       setAddresses(addrs);
       setCategories(cats);
       setTailors(tlrs);
+      setPayments(pays);
+      setRefunds(refs);
       if (tlrs[0] && !sTailorId) setSTailorId(tlrs[0].id);
       if (meas[0] && !sMeasurementId) setSMeasurementId(meas[0].id);
       if (addrs[0] && !sAddressId) setSAddressId(addrs[0].id);
@@ -647,7 +657,7 @@ function CustomerDashboardInner() {
                       )}
 
                       <div className="flex flex-wrap gap-2 pt-1">
-                        {['placed', 'requested', 'quotation_sent', 'customer_approved', 'accepted'].includes(ord.status) && (
+                        {['placed', 'requested', 'quotation_sent', 'customer_approved', 'accepted', 'pending_payment', 'payment_failed'].includes(ord.status) && (
                           <Button
                             size="sm"
                             variant="outline"
@@ -665,6 +675,41 @@ function CustomerDashboardInner() {
                             }
                           >
                             Cancel Order
+                          </Button>
+                        )}
+                        {['pending_payment', 'payment_failed'].includes(ord.status) && (
+                          <Button
+                            size="sm"
+                            onClick={async () => {
+                              const res = await initiateOrderPayment(ord.id);
+                              showNotice(
+                                res.integration_mode === 'unconfigured'
+                                  ? res.note || 'Razorpay test keys not configured on Django.'
+                                  : `Payment order ${res.checkout?.razorpay_order_id} ready — open Checkout.`
+                              );
+                            }}
+                          >
+                            Retry Payment Check
+                          </Button>
+                        )}
+                        {ord.payments?.some((p) => p.status === 'paid') && (!ord.refunds || ord.refunds.length === 0) && (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() =>
+                              setConfirmAction({
+                                title: 'Request Refund?',
+                                description: `Submit a refund request for order ${ord.order_number} (₹${ord.total_inr})?`,
+                                onConfirm: async () => {
+                                  await requestOrderRefund(ord.id, 'Customer requested refund from dashboard');
+                                  setConfirmAction(null);
+                                  showNotice('Refund request submitted for admin review.');
+                                  await loadAll();
+                                },
+                              })
+                            }
+                          >
+                            Request Refund
                           </Button>
                         )}
                         {ord.status === 'delivered' && (
@@ -864,9 +909,14 @@ function CustomerDashboardInner() {
                     Shopping Bag ({bagItems.length})
                   </h3>
                   <p className="text-sm text-stone-600">Subtotal: ₹{bagSubtotal.toFixed(0)}</p>
-                  <Link href="/boutique">
-                    <Button variant="outline">Browse Boutique</Button>
-                  </Link>
+                  <div className="flex gap-2">
+                    <Link href="/checkout">
+                      <Button variant="primary">Proceed to Checkout</Button>
+                    </Link>
+                    <Link href="/boutique">
+                      <Button variant="outline">Browse Boutique</Button>
+                    </Link>
+                  </div>
                 </Card>
                 <Card className="p-6 bg-white space-y-3">
                   <h3 className="font-bold text-lg flex items-center gap-2">
@@ -878,6 +928,25 @@ function CustomerDashboardInner() {
                   </Link>
                 </Card>
               </div>
+              <Card className="p-6 bg-white space-y-3">
+                <h3 className="font-editorial text-xl font-bold text-tejstitch-wine">
+                  Payment & Refund History ({payments.length} / {refunds.length})
+                </h3>
+                {payments.length === 0 ? (
+                  <p className="text-sm text-stone-500">No payment transactions recorded yet.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {payments.map((p) => (
+                      <div key={p.id} className="p-3 rounded-xl bg-tejstitch-cream flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="font-bold text-tejstitch-wine">{p.order_number}</span>
+                        <span>{p.provider}</span>
+                        <span>₹{p.amount_inr}</span>
+                        <Badge variant={p.status === 'paid' ? 'success' : 'neutral'}>{p.status}</Badge>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Card>
             </div>
           )}
 

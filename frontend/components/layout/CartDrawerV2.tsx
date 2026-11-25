@@ -2,14 +2,27 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { Minus, Plus, ShoppingBag, Trash2, X, Info } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
 import { useCart } from '@/lib/cart/CartContext';
+import { useAuth } from '@/lib/auth/AuthContext';
 import { useI18n } from '@/lib/i18n';
 import { Button } from '@/components/ui/Button';
 import { SafeImage } from '@/components/ui/SafeImage';
 
 export function CartDrawerV2() {
-  const { items, isDrawerOpen, closeDrawer, updateQuantity, removeFromCart, subtotal } = useCart();
+  const {
+    items,
+    isDrawerOpen,
+    closeDrawer,
+    updateQuantity,
+    removeFromCart,
+    subtotal,
+    deliveryFee,
+    total,
+    syncedWithServer,
+    stockIssues,
+  } = useCart();
+  const { user } = useAuth();
   const { locale } = useI18n();
 
   if (!isDrawerOpen) return null;
@@ -23,9 +36,16 @@ export function CartDrawerV2() {
     >
       <div className="w-full max-w-md bg-tejstitch-cream h-full flex flex-col shadow-2xl border-l border-tejstitch-beige">
         <div className="px-5 py-4 bg-white border-b border-tejstitch-beige flex items-center justify-between">
-          <div className="flex items-center gap-2 text-tejstitch-wine font-editorial text-xl font-bold">
-            <ShoppingBag className="w-5 h-5" />
-            <span>{locale === 'te' ? 'మీ షాపింగ్ బ్యాగ్' : 'Your Shopping Bag'}</span>
+          <div>
+            <div className="flex items-center gap-2 text-tejstitch-wine font-editorial text-xl font-bold">
+              <ShoppingBag className="w-5 h-5" />
+              <span>{locale === 'te' ? 'మీ షాపింగ్ బ్యాగ్' : 'Your Shopping Bag'}</span>
+            </div>
+            {syncedWithServer && (
+              <p className="text-[11px] text-emerald-700 font-semibold flex items-center gap-1 mt-0.5">
+                <CheckCircle2 className="w-3 h-3" /> Synced with Django account
+              </p>
+            )}
           </div>
           <button
             type="button"
@@ -38,6 +58,19 @@ export function CartDrawerV2() {
         </div>
 
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
+          {stockIssues.length > 0 && (
+            <div className="rounded-xl bg-red-50 border border-red-200 p-3 text-xs text-red-800 space-y-1">
+              <p className="font-bold flex items-center gap-1">
+                <AlertCircle className="w-4 h-4 shrink-0" /> Stock Notice
+              </p>
+              {stockIssues.map((s) => (
+                <p key={s.cart_item_id}>
+                  {s.product_name}: {s.reason}
+                </p>
+              ))}
+            </div>
+          )}
+
           {items.length === 0 ? (
             <div className="text-center py-16 space-y-4">
               <ShoppingBag className="w-12 h-12 text-tejstitch-rose mx-auto" />
@@ -51,7 +84,7 @@ export function CartDrawerV2() {
           ) : (
             items.map((item) => {
               const primaryImg =
-                item.product.images.find((i) => i.is_primary)?.image_url || item.product.images[0]?.image_url;
+                item.product.images?.find((i) => i.is_primary)?.image_url || item.product.images?.[0]?.image_url;
               return (
                 <div
                   key={item.key}
@@ -108,21 +141,29 @@ export function CartDrawerV2() {
 
         {items.length > 0 && (
           <div className="p-5 bg-white border-t border-tejstitch-beige space-y-3">
-            <div className="flex items-center justify-between text-base font-bold">
-              <span>{locale === 'te' ? 'మొత్తం' : 'Subtotal'}</span>
-              <span className="text-tejstitch-wine text-xl">₹{subtotal.toFixed(0)}</span>
+            <div className="space-y-1 text-sm">
+              <div className="flex justify-between text-stone-600">
+                <span>{locale === 'te' ? 'వస్తువుల మొత్తం' : 'Subtotal'}</span>
+                <span>₹{subtotal.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between text-stone-600">
+                <span>{locale === 'te' ? 'డెలివరీ ఛార్జీ' : 'Delivery'}</span>
+                <span>{deliveryFee === 0 ? 'FREE' : `₹${deliveryFee.toFixed(2)}`}</span>
+              </div>
+              <div className="flex justify-between text-base font-bold pt-1 border-t border-tejstitch-beige">
+                <span>{locale === 'te' ? 'చెల్లించాల్సిన మొత్తం' : 'Total Payable'}</span>
+                <span className="text-tejstitch-wine text-xl">₹{total.toFixed(2)}</span>
+              </div>
             </div>
-            <div className="rounded-xl bg-tejstitch-cream border border-tejstitch-rose/60 p-3 text-xs text-tejstitch-charcoal flex items-start gap-2">
-              <Info className="w-4 h-4 text-tejstitch-wine shrink-0 mt-0.5" />
-              <span>
-                {locale === 'te'
-                  ? 'బ్యాగ్ అంశాలు మీ పరికరంలో సేవ్ చేయబడ్డాయి. ఆన్‌లైన్ చెకౌట్ & Razorpay చెల్లింపులు దశ 4–5లో ప్రారంభమవుతాయి.'
-                  : 'Bag items are saved on your device. Server cart checkout & verified Razorpay payments launch in Phases 4–5.'}
-              </span>
-            </div>
-            <Link href="/dashboard" onClick={closeDrawer}>
-              <Button className="w-full" variant="primary">
-                {locale === 'te' ? 'డ్యాష్‌బోర్డ్‌కు వెళ్లండి' : 'Go to My Dashboard'}
+            <Link href={user ? '/checkout' : '/login'} onClick={closeDrawer}>
+              <Button className="w-full" variant="primary" disabled={stockIssues.length > 0}>
+                {user
+                  ? locale === 'te'
+                    ? 'చెకౌట్‌కు వెళ్లండి'
+                    : 'Proceed to Checkout'
+                  : locale === 'te'
+                    ? 'చెకౌట్ కోసం లాగిన్ అవ్వండి'
+                    : 'Sign In to Checkout'}
               </Button>
             </Link>
           </div>

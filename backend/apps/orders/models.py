@@ -13,6 +13,11 @@ from apps.measurements.models import MeasurementProfile
 
 class OrderStatus(models.TextChoices):
     PLACED = "placed", "Order Placed"
+    PENDING_PAYMENT = "pending_payment", "Pending Payment"
+    PAYMENT_FAILED = "payment_failed", "Payment Failed"
+    PAYMENT_CONFIRMED = "payment_confirmed", "Payment Confirmed"
+    ORDER_CONFIRMED = "order_confirmed", "Order Confirmed"
+    PROCESSING = "processing", "Processing"
     REQUESTED = "requested", "Stitching Requested"
     QUOTATION_SENT = "quotation_sent", "Quotation Sent"
     CUSTOMER_APPROVED = "customer_approved", "Customer Approved"
@@ -35,6 +40,8 @@ class OrderStatus(models.TextChoices):
     COMPLETED = "completed", "Order Completed"
     REJECTED = "rejected", "Rejected"
     CANCELLED = "cancelled", "Cancelled"
+    REFUND_INITIATED = "refund_initiated", "Refund Initiated"
+    REFUNDED = "refunded", "Refunded"
     ALTERATION_REQUESTED = "alteration_requested", "Alteration Requested"
     FAILED_DELIVERY = "failed_delivery", "Failed Delivery"
     DISPUTED = "disputed", "Disputed"
@@ -42,12 +49,43 @@ class OrderStatus(models.TextChoices):
 
 ALLOWED_STATUS_TRANSITIONS: dict[str, set[str]] = {
     OrderStatus.PLACED: {
+        OrderStatus.PENDING_PAYMENT,
+        OrderStatus.PAYMENT_CONFIRMED,
         OrderStatus.PAYMENT_VERIFIED,
         OrderStatus.TAILOR_ASSIGNED,
         OrderStatus.ACCEPTED,
+        OrderStatus.ORDER_CONFIRMED,
         OrderStatus.QUOTATION_SENT,
         OrderStatus.READY_FOR_PICKUP,
         OrderStatus.CANCELLED,
+    },
+    OrderStatus.PENDING_PAYMENT: {
+        OrderStatus.PAYMENT_CONFIRMED,
+        OrderStatus.PAYMENT_FAILED,
+        OrderStatus.CANCELLED,
+    },
+    OrderStatus.PAYMENT_FAILED: {
+        OrderStatus.PENDING_PAYMENT,
+        OrderStatus.PAYMENT_CONFIRMED,
+        OrderStatus.CANCELLED,
+    },
+    OrderStatus.PAYMENT_CONFIRMED: {
+        OrderStatus.ORDER_CONFIRMED,
+        OrderStatus.PROCESSING,
+        OrderStatus.READY_FOR_PICKUP,
+        OrderStatus.CANCELLED,
+        OrderStatus.REFUND_INITIATED,
+    },
+    OrderStatus.ORDER_CONFIRMED: {
+        OrderStatus.PROCESSING,
+        OrderStatus.READY_FOR_PICKUP,
+        OrderStatus.CANCELLED,
+        OrderStatus.REFUND_INITIATED,
+    },
+    OrderStatus.PROCESSING: {
+        OrderStatus.READY_FOR_PICKUP,
+        OrderStatus.CANCELLED,
+        OrderStatus.REFUND_INITIATED,
     },
     OrderStatus.REQUESTED: {
         OrderStatus.QUOTATION_SENT,
@@ -70,6 +108,8 @@ ALLOWED_STATUS_TRANSITIONS: dict[str, set[str]] = {
         OrderStatus.MATERIAL_PENDING,
         OrderStatus.STITCHING_IN_PROGRESS,
         OrderStatus.MEASUREMENT_CONFIRMED,
+        OrderStatus.PROCESSING,
+        OrderStatus.READY_FOR_PICKUP,
         OrderStatus.CANCELLED,
     },
     OrderStatus.MATERIAL_PENDING: {
@@ -89,12 +129,13 @@ ALLOWED_STATUS_TRANSITIONS: dict[str, set[str]] = {
         OrderStatus.PICKUP_SCHEDULED,
         OrderStatus.PICKED_UP,
         OrderStatus.OUT_FOR_DELIVERY,
+        OrderStatus.REFUND_INITIATED,
     },
     OrderStatus.PICKED_UP: {
         OrderStatus.OUT_FOR_DELIVERY,
         OrderStatus.DELIVERED,
     },
-    OrderStatus.PAYMENT_VERIFIED: {OrderStatus.TAILOR_ASSIGNED, OrderStatus.ACCEPTED, OrderStatus.CANCELLED},
+    OrderStatus.PAYMENT_VERIFIED: {OrderStatus.TAILOR_ASSIGNED, OrderStatus.ACCEPTED, OrderStatus.ORDER_CONFIRMED, OrderStatus.CANCELLED},
     OrderStatus.TAILOR_ASSIGNED: {OrderStatus.TAILOR_ACCEPTED, OrderStatus.ACCEPTED, OrderStatus.REJECTED, OrderStatus.CANCELLED},
     OrderStatus.TAILOR_ACCEPTED: {
         OrderStatus.MEASUREMENT_CONFIRMED,
@@ -108,13 +149,15 @@ ALLOWED_STATUS_TRANSITIONS: dict[str, set[str]] = {
     OrderStatus.QUALITY_INSPECTION: {OrderStatus.PICKUP_SCHEDULED, OrderStatus.READY_FOR_PICKUP, OrderStatus.STITCHING_STARTED},
     OrderStatus.PICKUP_SCHEDULED: {OrderStatus.PICKED_UP, OrderStatus.OUT_FOR_DELIVERY},
     OrderStatus.OUT_FOR_DELIVERY: {OrderStatus.DELIVERED, OrderStatus.FAILED_DELIVERY},
-    OrderStatus.FAILED_DELIVERY: {OrderStatus.PICKUP_SCHEDULED, OrderStatus.OUT_FOR_DELIVERY, OrderStatus.DISPUTED},
-    OrderStatus.DELIVERED: {OrderStatus.COMPLETED, OrderStatus.ALTERATION_REQUESTED, OrderStatus.DISPUTED},
+    OrderStatus.FAILED_DELIVERY: {OrderStatus.PICKUP_SCHEDULED, OrderStatus.OUT_FOR_DELIVERY, OrderStatus.DISPUTED, OrderStatus.REFUND_INITIATED},
+    OrderStatus.DELIVERED: {OrderStatus.COMPLETED, OrderStatus.ALTERATION_REQUESTED, OrderStatus.REFUND_INITIATED, OrderStatus.DISPUTED},
     OrderStatus.ALTERATION_REQUESTED: {OrderStatus.STITCHING_STARTED, OrderStatus.STITCHING_IN_PROGRESS, OrderStatus.DISPUTED},
-    OrderStatus.REJECTED: {OrderStatus.TAILOR_ASSIGNED, OrderStatus.CANCELLED},
-    OrderStatus.COMPLETED: set(),
-    OrderStatus.CANCELLED: set(),
-    OrderStatus.DISPUTED: {OrderStatus.COMPLETED, OrderStatus.CANCELLED},
+    OrderStatus.REJECTED: {OrderStatus.TAILOR_ASSIGNED, OrderStatus.CANCELLED, OrderStatus.REFUND_INITIATED},
+    OrderStatus.COMPLETED: {OrderStatus.REFUND_INITIATED},
+    OrderStatus.CANCELLED: {OrderStatus.REFUND_INITIATED},
+    OrderStatus.REFUND_INITIATED: {OrderStatus.REFUNDED, OrderStatus.CANCELLED},
+    OrderStatus.REFUNDED: set(),
+    OrderStatus.DISPUTED: {OrderStatus.COMPLETED, OrderStatus.CANCELLED, OrderStatus.REFUND_INITIATED},
 }
 
 
@@ -154,6 +197,9 @@ class Order(UUIDTimeStampedModel):
     total_inr = models.DecimalField(max_digits=10, decimal_places=2, default=0)
 
     is_draft = models.BooleanField(default=False, db_index=True)
+    idempotency_key = models.CharField(max_length=120, null=True, blank=True, unique=True, db_index=True)
+    inventory_deducted = models.BooleanField(default=False)
+    delivery_address_snapshot = models.JSONField(default=dict, blank=True)
     garment_type = models.CharField(max_length=100, blank=True)
     quoted_amount_inr = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     quotation_notes = models.TextField(blank=True)
@@ -181,10 +227,13 @@ class Order(UUIDTimeStampedModel):
 
 class OrderItem(UUIDTimeStampedModel):
     order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="items")
+    boutique = models.ForeignKey(BoutiqueProfile, on_delete=models.SET_NULL, null=True, blank=True, related_name="order_items")
     tailor_service = models.ForeignKey(TailorService, on_delete=models.SET_NULL, null=True, blank=True)
     product = models.ForeignKey(Product, on_delete=models.SET_NULL, null=True, blank=True)
     variant = models.ForeignKey(ProductVariant, on_delete=models.SET_NULL, null=True, blank=True)
     item_title = models.CharField(max_length=180)
+    product_name_snapshot = models.CharField(max_length=180, blank=True)
+    variant_snapshot = models.JSONField(default=dict, blank=True)
     quantity = models.PositiveIntegerField(default=1)
     unit_price_inr = models.DecimalField(max_digits=10, decimal_places=2)
     line_total_inr = models.DecimalField(max_digits=10, decimal_places=2)
@@ -332,3 +381,16 @@ class Delivery(UUIDTimeStampedModel):
 
     def can_transition_to(self, next_status: str) -> bool:
         return next_status in self.ALLOWED_TRANSITIONS.get(self.status, set())
+
+
+class WebhookEventLog(UUIDTimeStampedModel):
+    """Idempotency ledger for payment provider webhooks."""
+
+    provider = models.CharField(max_length=32, default="razorpay")
+    event_id = models.CharField(max_length=150, unique=True, db_index=True)
+    event_type = models.CharField(max_length=80)
+    payload = models.JSONField(default=dict, blank=True)
+    processed_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return f"{self.provider}:{self.event_id} ({self.event_type})"

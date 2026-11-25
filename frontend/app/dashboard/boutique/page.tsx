@@ -349,13 +349,21 @@ function BoutiqueDashboardInner() {
                       </div>
                       <p className="text-sm text-stone-600">Customer: {ord.customer_name} • ₹{ord.total_inr}</p>
                     </div>
-                    <div className="flex gap-2">
-                      {ord.status === 'placed' && (
-                        <Button size="sm" onClick={async () => { await transitionOrderStatus(ord.id, 'accepted'); await loadAll(); }}>
+                    <div className="flex flex-wrap gap-2 items-center">
+                      {['pending_payment', 'payment_failed'].includes(ord.status) && (
+                        <Badge variant="neutral">Awaiting Customer Payment</Badge>
+                      )}
+                      {['placed', 'payment_confirmed', 'payment_verified'].includes(ord.status) && (
+                        <Button size="sm" onClick={async () => { await transitionOrderStatus(ord.id, 'order_confirmed'); await loadAll(); }}>
                           Confirm Order
                         </Button>
                       )}
-                      {ord.status === 'accepted' && (
+                      {['order_confirmed', 'accepted'].includes(ord.status) && (
+                        <Button size="sm" variant="secondary" onClick={async () => { await transitionOrderStatus(ord.id, 'processing'); await loadAll(); }}>
+                          Start Processing
+                        </Button>
+                      )}
+                      {['order_confirmed', 'accepted', 'processing'].includes(ord.status) && (
                         <Button size="sm" onClick={async () => { await transitionOrderStatus(ord.id, 'ready_for_pickup'); await loadAll(); }}>
                           Ready for Pickup
                         </Button>

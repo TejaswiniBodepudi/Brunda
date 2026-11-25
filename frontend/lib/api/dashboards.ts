@@ -106,15 +106,216 @@ export interface OrderRecord {
   estimated_due_date: string | null;
   customer_instructions: string;
   reference_image_urls: string[];
+  delivery_address_snapshot?: Record<string, string>;
+  payments?: Array<{
+    id: string;
+    provider: string;
+    provider_order_id: string;
+    provider_payment_id: string;
+    amount_inr: string;
+    status: string;
+    verified_at: string | null;
+    created_at: string;
+  }>;
+  refunds?: Array<{
+    id: string;
+    amount_inr: string;
+    reason: string;
+    status: string;
+    provider_refund_id: string;
+    created_at: string;
+  }>;
   items: Array<{
     id: string;
     item_title: string;
+    product_name_snapshot?: string;
+    variant_snapshot?: { sku?: string; size?: string; color_name?: string };
     quantity: number;
     unit_price_inr: string;
     line_total_inr: string;
   }>;
   status_history: OrderHistoryEvent[];
   created_at: string;
+}
+
+export interface ServerCartSummary {
+  items: Array<{
+    id: string;
+    product: string;
+    variant: string | null;
+    quantity: number;
+    product_detail: ProductItem;
+    variant_detail: {
+      id: string;
+      sku: string;
+      size: string;
+      color_name: string;
+      color_hex: string;
+      price_override_inr: string | null;
+      stock_quantity: number;
+    } | null;
+  }>;
+  item_count: number;
+  subtotal_inr: string;
+  delivery_fee_inr: string;
+  free_delivery_threshold_inr: string;
+  total_inr: string;
+  stock_issues: Array<{ cart_item_id: string; product_name?: string; reason: string }>;
+}
+
+export async function fetchServerCartSummary(): Promise<ServerCartSummary> {
+  return apiRequest<ServerCartSummary>('/catalog/cart/summary/');
+}
+
+export async function syncServerCart(items: Array<{ product: string; variant?: string | null; quantity: number }>) {
+  return apiRequest<ServerCartSummary>('/catalog/cart/sync/', {
+    method: 'POST',
+    body: JSON.stringify({ items }),
+    retries: 0,
+  });
+}
+
+export async function addServerCartItem(product: string, variant: string | null, quantity: number) {
+  return apiRequest('/catalog/cart/', {
+    method: 'POST',
+    body: JSON.stringify({ product, variant, quantity }),
+    retries: 0,
+  });
+}
+
+export async function updateServerCartItem(cartItemId: string, quantity: number) {
+  return apiRequest(`/catalog/cart/${cartItemId}/`, {
+    method: 'PATCH',
+    body: JSON.stringify({ quantity }),
+    retries: 0,
+  });
+}
+
+export async function deleteServerCartItem(cartItemId: string) {
+  return apiRequest(`/catalog/cart/${cartItemId}/`, { method: 'DELETE', retries: 0 });
+}
+
+export async function toggleServerWishlist(productId: string) {
+  return apiRequest<{ wishlisted: boolean; product: string }>('/catalog/wishlist/toggle/', {
+    method: 'POST',
+    body: JSON.stringify({ product: productId }),
+    retries: 0,
+  });
+}
+
+export async function syncServerWishlist(productIds: string[]) {
+  return apiRequest<{ items: Array<{ id: string; product: string }> }>('/catalog/wishlist/sync/', {
+    method: 'POST',
+    body: JSON.stringify({ product_ids: productIds }),
+    retries: 0,
+  });
+}
+
+export async function checkoutBoutiqueOrder(payload: {
+  address_id: string;
+  coupon_code?: string;
+  idempotency_key: string;
+}) {
+  return apiRequest<{ order: OrderRecord; created: boolean }>('/orders/checkout/', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    retries: 0,
+  });
+}
+
+export async function initiateOrderPayment(orderId: string) {
+  return apiRequest<{
+    integration_mode: 'razorpay' | 'unconfigured';
+    payment: { id: string; status: string; amount_inr: string; provider: string };
+    checkout: {
+      key_id: string;
+      razorpay_order_id: string;
+      amount_paise: number;
+      currency: string;
+      order_number: string;
+      prefill: { name: string; contact: string; email: string };
+    } | null;
+    note?: string;
+  }>('/orders/payments/initiate/', {
+    method: 'POST',
+    body: JSON.stringify({ order_id: orderId }),
+    retries: 0,
+  });
+}
+
+export async function verifyOrderPayment(payload: {
+  order_id: string;
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+}) {
+  return apiRequest<{ order: OrderRecord }>('/orders/payments/verify/', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    retries: 0,
+  });
+}
+
+export async function markOrderPaymentFailed(orderId: string, reason: string) {
+  return apiRequest<OrderRecord>('/orders/payments/mark-failed/', {
+    method: 'POST',
+    body: JSON.stringify({ order_id: orderId, reason }),
+    retries: 0,
+  });
+}
+
+export async function fetchPaymentHistory() {
+  return unpackList(
+    await apiRequest<
+      PaginatedResponse<{
+        id: string;
+        order: string;
+        order_number: string;
+        provider: string;
+        provider_order_id: string;
+        provider_payment_id: string;
+        amount_inr: string;
+        status: string;
+        verified_at: string | null;
+        created_at: string;
+      }>
+    >('/orders/payments/')
+  );
+}
+
+export async function fetchRefundList() {
+  return unpackList(
+    await apiRequest<
+      PaginatedResponse<{
+        id: string;
+        payment: string;
+        order: string;
+        order_number: string;
+        amount_inr: string;
+        reason: string;
+        status: string;
+        provider_refund_id: string;
+        processed_at: string | null;
+        created_at: string;
+      }>
+    >('/orders/refunds/')
+  );
+}
+
+export async function requestOrderRefund(orderId: string, reason: string) {
+  return apiRequest(`/orders/${orderId}/request-refund/`, {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
+    retries: 0,
+  });
+}
+
+export async function processAdminRefund(refundId: string, decision: 'approve' | 'reject') {
+  return apiRequest(`/orders/refunds/${refundId}/process/`, {
+    method: 'POST',
+    body: JSON.stringify({ decision }),
+    retries: 0,
+  });
 }
 
 export async function uploadImageFile(file: File): Promise<string> {
