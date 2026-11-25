@@ -424,7 +424,7 @@ export const MixAndMatchCanvas: React.FC<MixAndMatchCanvasProps> = ({
                 onClick={handleSaveLook}
                 className="py-2.5 bg-stone-100 hover:bg-stone-200 text-stone-800 text-xs font-bold rounded-xl border border-stone-200 transition-colors disabled:opacity-50"
               >
-                Save Look to "My Looks"
+                Save Look to &ldquo;My Looks&rdquo;
               </button>
 
               <button

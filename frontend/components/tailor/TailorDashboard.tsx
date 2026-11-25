@@ -239,7 +239,7 @@ export const TailorDashboard: React.FC = () => {
             </div>
 
             <div className="bg-white p-3.5 rounded-2xl border border-[#E6DEC9] space-y-1">
-              <span className="text-stone-400 uppercase text-[9px] block">TODAY'S EARNINGS</span>
+              <span className="text-stone-400 uppercase text-[9px] block">TODAY&apos;S EARNINGS</span>
               <div className="text-lg font-bold text-emerald-700 font-mono">₹4,850</div>
             </div>
           </div>

@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -27,24 +27,36 @@ const registerSchema = z.object({
 
 type RegisterFormValues = z.infer<typeof registerSchema>;
 
-export default function RegisterPage() {
+function RegisterFormContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { register: registerAccount } = useAuth();
   const { t, locale } = useI18n();
   const [serverError, setServerError] = useState<string | null>(null);
 
+  const queryRole = searchParams.get('role');
+  const initialRole: RegisterFormValues['role'] =
+    queryRole === 'tailor' || queryRole === 'boutique' || queryRole === 'delivery_agent'
+      ? queryRole
+      : 'customer';
+
   const {
     register,
     watch,
+    setValue,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
     defaultValues: {
-      role: 'customer',
+      role: initialRole,
       city: 'Guntur',
     },
   });
+
+  useEffect(() => {
+    setValue('role', initialRole);
+  }, [initialRole, setValue]);
 
   const selectedRole = watch('role');
 
@@ -166,5 +178,13 @@ export default function RegisterPage() {
         </Card>
       </div>
     </div>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-tejstitch-cream flex items-center justify-center">Loading...</div>}>
+      <RegisterFormContent />
+    </Suspense>
   );
 }

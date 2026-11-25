@@ -191,14 +191,18 @@ class AddressSerializer(serializers.ModelSerializer):
 
 class TailorPublicSerializer(serializers.ModelSerializer):
     full_name = serializers.CharField(source="user.full_name", read_only=True)
+    avatar_url = serializers.CharField(source="user.avatar_url", read_only=True)
     shg_name = serializers.CharField(source="shg.name", read_only=True, default=None)
+    shg_name_te = serializers.CharField(source="shg.name_te", read_only=True, default=None)
 
     class Meta:
         model = TailorProfile
         fields = [
             "id",
             "full_name",
+            "avatar_url",
             "shg_name",
+            "shg_name_te",
             "display_name",
             "display_name_te",
             "bio",

@@ -138,7 +138,7 @@ export const GuidedMeasurementModal: React.FC<GuidedMeasurementModalProps> = ({
             TEJSTITCH GUIDED MEASUREMENTS
           </span>
           <h2 className="font-editorial text-2xl font-bold text-stone-900">
-            Let's Get Your {garmentType} Fit Right
+            Let&apos;s Get Your {garmentType} Fit Right
           </h2>
           <p className="text-xs text-stone-600 mt-0.5">Takes about 3 minutes. Garment-specific tailor guidance.</p>
         </div>
@@ -259,7 +259,7 @@ export const GuidedMeasurementModal: React.FC<GuidedMeasurementModalProps> = ({
               <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs rounded-xl space-y-2">
                 <Check className="w-6 h-6 text-emerald-600 mx-auto" />
                 <span className="font-bold">QR Scanned & Measurements Auto-Synced!</span>
-                <p className="text-[11px]">Bust: 34.5" | Waist: 28.0" | Shoulder: 14.5" | Armhole: 15.0"</p>
+                <p className="text-[11px]">Bust: 34.5&quot; | Waist: 28.0&quot; | Shoulder: 14.5&quot; | Armhole: 15.0&quot;</p>
                 <button
                   onClick={() => finishRecord()}
                   className="w-full py-2.5 bg-emerald-800 text-white font-bold rounded-xl text-xs shadow"

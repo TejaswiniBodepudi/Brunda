@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { I18nProvider } from '@/lib/i18n';
 import { AuthProvider } from '@/lib/auth/AuthContext';
+import { CartProvider } from '@/lib/cart/CartContext';
 import { NetworkBanner } from '@/components/ui/NetworkBanner';
 
 export const metadata: Metadata = {
@@ -23,8 +24,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-screen bg-tejstitch-cream text-tejstitch-charcoal font-sans antialiased">
         <I18nProvider>
           <AuthProvider>
-            <NetworkBanner />
-            {children}
+            <CartProvider>
+              <NetworkBanner />
+              {children}
+            </CartProvider>
           </AuthProvider>
         </I18nProvider>
       </body>

@@ -521,7 +521,7 @@ export const CustomStitchingFlow: React.FC<CustomStitchingFlowProps> = ({
               </div>
             ) : (
               <p className="text-xs text-stone-500 italic text-center pt-2">
-                Click "Generate Tejstitch Design Card" to lock parameters and proceed to measurements.
+                Click &ldquo;Generate Tejstitch Design Card&rdquo; to lock parameters and proceed to measurements.
               </p>
             )}
           </div>

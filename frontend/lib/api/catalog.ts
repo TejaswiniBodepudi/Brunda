@@ -1,0 +1,195 @@
+import { apiRequest } from './client';
+
+export interface PaginatedResponse<T> {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: T[];
+}
+
+export interface ServiceCategory {
+  id: string;
+  name: string;
+  name_te: string;
+  slug: string;
+  description: string;
+  description_te: string;
+  icon_name: string;
+  image_url: string;
+  base_starting_price_inr: string;
+}
+
+export interface TailorServiceItem {
+  id: string;
+  category: string;
+  category_name: string;
+  category_name_te: string;
+  title: string;
+  title_te: string;
+  description: string;
+  price_inr: string;
+  estimated_days: number;
+}
+
+export interface TailorItem {
+  id: string;
+  full_name: string;
+  avatar_url: string;
+  shg_name: string | null;
+  shg_name_te: string | null;
+  display_name: string;
+  display_name_te: string;
+  bio: string;
+  bio_te: string;
+  experience_years: number;
+  specialties: string[];
+  portfolio_images: string[];
+  service_area: string;
+  city: string;
+  state: string;
+  availability: 'available' | 'busy' | 'offline';
+  starting_price_inr: string;
+  average_turnaround_days: number;
+  rating_avg: string;
+  reviews_count: number;
+  completed_orders_count: number;
+  verification_status: 'pending' | 'verified' | 'rejected' | 'suspended';
+  services: TailorServiceItem[];
+}
+
+export interface BoutiqueItem {
+  id: string;
+  business_name: string;
+  business_name_te: string;
+  slug: string;
+  description: string;
+  logo_url: string;
+  cover_image_url: string;
+  address_line: string;
+  city: string;
+  state: string;
+  opening_hours: string;
+  rating_avg: string;
+  reviews_count: number;
+  verification_status: string;
+}
+
+export interface ProductVariantItem {
+  id: string;
+  sku: string;
+  size: string;
+  color_name: string;
+  color_hex: string;
+  price_override_inr: string | null;
+  stock_quantity: number;
+}
+
+export interface ProductImageItem {
+  id: string;
+  image_url: string;
+  alt_text: string;
+  is_primary: boolean;
+  sort_order: number;
+}
+
+export interface ProductItem {
+  id: string;
+  boutique: string;
+  boutique_name: string;
+  category: string;
+  category_name: string;
+  name: string;
+  name_te: string;
+  slug: string;
+  description: string;
+  fabric: string;
+  craft_style: string;
+  price_inr: string;
+  compare_at_price_inr: string | null;
+  ready_to_wear: boolean;
+  supports_custom_stitch: boolean;
+  city: string;
+  rating_avg: string;
+  reviews_count: number;
+  variants: ProductVariantItem[];
+  images: ProductImageItem[];
+}
+
+function unpackList<T>(data: PaginatedResponse<T> | T[]): T[] {
+  return Array.isArray(data) ? data : data.results || [];
+}
+
+export async function fetchCategories(): Promise<ServiceCategory[]> {
+  const res = await apiRequest<PaginatedResponse<ServiceCategory> | ServiceCategory[]>('/catalog/categories/', {
+    skipAuth: true,
+  });
+  return unpackList(res);
+}
+
+export async function fetchTailors(params?: {
+  city?: string;
+  availability?: string;
+  search?: string;
+  ordering?: string;
+}): Promise<TailorItem[]> {
+  const query = new URLSearchParams();
+  if (params?.city) query.set('city', params.city);
+  if (params?.availability) query.set('availability', params.availability);
+  if (params?.search) query.set('search', params.search);
+  if (params?.ordering) query.set('ordering', params.ordering);
+  const qs = query.toString();
+  const res = await apiRequest<PaginatedResponse<TailorItem> | TailorItem[]>(
+    `/catalog/tailors/${qs ? `?${qs}` : ''}`,
+    { skipAuth: true }
+  );
+  return unpackList(res);
+}
+
+export async function fetchBoutiques(params?: { city?: string; search?: string }): Promise<BoutiqueItem[]> {
+  const query = new URLSearchParams();
+  if (params?.city) query.set('city', params.city);
+  if (params?.search) query.set('search', params.search);
+  const qs = query.toString();
+  const res = await apiRequest<PaginatedResponse<BoutiqueItem> | BoutiqueItem[]>(
+    `/catalog/boutiques/${qs ? `?${qs}` : ''}`,
+    { skipAuth: true }
+  );
+  return unpackList(res);
+}
+
+export async function fetchProducts(params?: {
+  city?: string;
+  category?: string;
+  ready_to_wear?: boolean;
+  supports_custom_stitch?: boolean;
+  search?: string;
+  ordering?: string;
+}): Promise<ProductItem[]> {
+  const query = new URLSearchParams();
+  if (params?.city) query.set('city', params.city);
+  if (params?.category) query.set('category', params.category);
+  if (params?.ready_to_wear !== undefined) query.set('ready_to_wear', String(params.ready_to_wear));
+  if (params?.supports_custom_stitch !== undefined) {
+    query.set('supports_custom_stitch', String(params.supports_custom_stitch));
+  }
+  if (params?.search) query.set('search', params.search);
+  if (params?.ordering) query.set('ordering', params.ordering);
+  const qs = query.toString();
+  const res = await apiRequest<PaginatedResponse<ProductItem> | ProductItem[]>(
+    `/catalog/products/${qs ? `?${qs}` : ''}`,
+    { skipAuth: true }
+  );
+  return unpackList(res);
+}
+
+export async function submitSupportTicket(payload: {
+  subject: string;
+  category: string;
+  description: string;
+}) {
+  return apiRequest('/support/tickets/', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+    retries: 0,
+  });
+}

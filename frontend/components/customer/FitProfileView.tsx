@@ -43,7 +43,7 @@ export const FitProfileView: React.FC = () => {
                   Default Fit Profile
                 </span>
                 <h3 className="font-editorial text-xl font-bold text-stone-900 mt-1">{profile.profileName}</h3>
-                <p className="text-xs text-stone-500 mt-0.5">Body Shape: {profile.bodyShape} • Height: {profile.heightInches}"</p>
+                <p className="text-xs text-stone-500 mt-0.5">Body Shape: {profile.bodyShape} • Height: {profile.heightInches}&quot;</p>
               </div>
 
               <span className="bg-emerald-100 text-emerald-900 text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1">
@@ -52,7 +52,7 @@ export const FitProfileView: React.FC = () => {
             </div>
 
             <p className="text-xs text-stone-600 italic bg-[#FAF7F2] p-3 rounded-xl border border-[#E6DEC9]">
-              "{profile.notes}"
+              &ldquo;{profile.notes}&rdquo;
             </p>
 
             {/* Measurement Grid */}

@@ -453,7 +453,7 @@ export const AdminDashboard: React.FC = () => {
               <div>Garment: {inspectionOrder.items[0]?.product.name || 'Custom Saree Blouse'}</div>
               <div>Price Total: ₹{inspectionOrder.totalAmount}</div>
               <div className="pt-2 border-t font-bold text-amber-800">
-                Verified Fit: Bust 34.5" | Waist 28" | Sleeve 10" | Length 15"
+                Verified Fit: Bust 34.5&quot; | Waist 28&quot; | Sleeve 10&quot; | Length 15&quot;
               </div>
             </div>
 

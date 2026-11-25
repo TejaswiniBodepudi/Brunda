@@ -24,15 +24,15 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   onOpenCustomStitchWithProduct,
   onOpenCart
 }) => {
-  if (!product) return null;
-
-  const [activeImageKey, setActiveImageKey] = useState<keyof typeof product.images>('front');
-  const [selectedVariant, setSelectedVariant] = useState<ProductVariant>(
-    product.variants.find(v => v.quantity > 0) || product.variants[0]
+  const [activeImageKey, setActiveImageKey] = useState<'front' | 'back' | 'side' | 'detail' | 'fabric' | 'model'>('front');
+  const [selectedVariant, setSelectedVariant] = useState<ProductVariant | undefined>(
+    product?.variants.find(v => v.quantity > 0) || product?.variants[0]
   );
   const [quantity, setQuantity] = useState(1);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [addedSuccess, setAddedSuccess] = useState(false);
+
+  if (!product || !selectedVariant) return null;
 
   const imagesList = Object.entries(product.images).filter(([_, url]) => Boolean(url));
   const isOutOfStock = selectedVariant.quantity <= 0;
