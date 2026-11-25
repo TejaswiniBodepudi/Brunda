@@ -13,6 +13,15 @@ from apps.measurements.models import MeasurementProfile
 
 class OrderStatus(models.TextChoices):
     PLACED = "placed", "Order Placed"
+    REQUESTED = "requested", "Stitching Requested"
+    QUOTATION_SENT = "quotation_sent", "Quotation Sent"
+    CUSTOMER_APPROVED = "customer_approved", "Customer Approved"
+    ACCEPTED = "accepted", "Tailor Accepted"
+    MATERIAL_PENDING = "material_pending", "Material Pending"
+    STITCHING_IN_PROGRESS = "stitching_in_progress", "Stitching In Progress"
+    QUALITY_CHECK = "quality_check", "Quality Check"
+    READY_FOR_PICKUP = "ready_for_pickup", "Ready for Pickup"
+    PICKED_UP = "picked_up", "Picked Up"
     PAYMENT_VERIFIED = "payment_verified", "Payment Verified"
     TAILOR_ASSIGNED = "tailor_assigned", "Tailor Assigned"
     TAILOR_ACCEPTED = "tailor_accepted", "Tailor Accepted"
@@ -32,23 +41,76 @@ class OrderStatus(models.TextChoices):
 
 
 ALLOWED_STATUS_TRANSITIONS: dict[str, set[str]] = {
-    OrderStatus.PLACED: {OrderStatus.PAYMENT_VERIFIED, OrderStatus.TAILOR_ASSIGNED, OrderStatus.CANCELLED},
-    OrderStatus.PAYMENT_VERIFIED: {OrderStatus.TAILOR_ASSIGNED, OrderStatus.CANCELLED},
-    OrderStatus.TAILOR_ASSIGNED: {OrderStatus.TAILOR_ACCEPTED, OrderStatus.REJECTED, OrderStatus.CANCELLED},
+    OrderStatus.PLACED: {
+        OrderStatus.PAYMENT_VERIFIED,
+        OrderStatus.TAILOR_ASSIGNED,
+        OrderStatus.ACCEPTED,
+        OrderStatus.QUOTATION_SENT,
+        OrderStatus.READY_FOR_PICKUP,
+        OrderStatus.CANCELLED,
+    },
+    OrderStatus.REQUESTED: {
+        OrderStatus.QUOTATION_SENT,
+        OrderStatus.ACCEPTED,
+        OrderStatus.REJECTED,
+        OrderStatus.CANCELLED,
+    },
+    OrderStatus.QUOTATION_SENT: {
+        OrderStatus.CUSTOMER_APPROVED,
+        OrderStatus.REJECTED,
+        OrderStatus.CANCELLED,
+    },
+    OrderStatus.CUSTOMER_APPROVED: {
+        OrderStatus.ACCEPTED,
+        OrderStatus.MATERIAL_PENDING,
+        OrderStatus.STITCHING_IN_PROGRESS,
+        OrderStatus.CANCELLED,
+    },
+    OrderStatus.ACCEPTED: {
+        OrderStatus.MATERIAL_PENDING,
+        OrderStatus.STITCHING_IN_PROGRESS,
+        OrderStatus.MEASUREMENT_CONFIRMED,
+        OrderStatus.CANCELLED,
+    },
+    OrderStatus.MATERIAL_PENDING: {
+        OrderStatus.STITCHING_IN_PROGRESS,
+        OrderStatus.CANCELLED,
+    },
+    OrderStatus.STITCHING_IN_PROGRESS: {
+        OrderStatus.QUALITY_CHECK,
+        OrderStatus.READY_FOR_PICKUP,
+        OrderStatus.DISPUTED,
+    },
+    OrderStatus.QUALITY_CHECK: {
+        OrderStatus.READY_FOR_PICKUP,
+        OrderStatus.STITCHING_IN_PROGRESS,
+    },
+    OrderStatus.READY_FOR_PICKUP: {
+        OrderStatus.PICKUP_SCHEDULED,
+        OrderStatus.PICKED_UP,
+        OrderStatus.OUT_FOR_DELIVERY,
+    },
+    OrderStatus.PICKED_UP: {
+        OrderStatus.OUT_FOR_DELIVERY,
+        OrderStatus.DELIVERED,
+    },
+    OrderStatus.PAYMENT_VERIFIED: {OrderStatus.TAILOR_ASSIGNED, OrderStatus.ACCEPTED, OrderStatus.CANCELLED},
+    OrderStatus.TAILOR_ASSIGNED: {OrderStatus.TAILOR_ACCEPTED, OrderStatus.ACCEPTED, OrderStatus.REJECTED, OrderStatus.CANCELLED},
     OrderStatus.TAILOR_ACCEPTED: {
         OrderStatus.MEASUREMENT_CONFIRMED,
         OrderStatus.STITCHING_STARTED,
+        OrderStatus.STITCHING_IN_PROGRESS,
         OrderStatus.CANCELLED,
     },
-    OrderStatus.MEASUREMENT_CONFIRMED: {OrderStatus.STITCHING_STARTED, OrderStatus.CANCELLED},
-    OrderStatus.STITCHING_STARTED: {OrderStatus.STITCHING_COMPLETED, OrderStatus.DISPUTED},
-    OrderStatus.STITCHING_COMPLETED: {OrderStatus.QUALITY_INSPECTION, OrderStatus.PICKUP_SCHEDULED},
-    OrderStatus.QUALITY_INSPECTION: {OrderStatus.PICKUP_SCHEDULED, OrderStatus.STITCHING_STARTED},
-    OrderStatus.PICKUP_SCHEDULED: {OrderStatus.OUT_FOR_DELIVERY},
+    OrderStatus.MEASUREMENT_CONFIRMED: {OrderStatus.STITCHING_STARTED, OrderStatus.STITCHING_IN_PROGRESS, OrderStatus.CANCELLED},
+    OrderStatus.STITCHING_STARTED: {OrderStatus.STITCHING_COMPLETED, OrderStatus.QUALITY_CHECK, OrderStatus.DISPUTED},
+    OrderStatus.STITCHING_COMPLETED: {OrderStatus.QUALITY_INSPECTION, OrderStatus.QUALITY_CHECK, OrderStatus.READY_FOR_PICKUP, OrderStatus.PICKUP_SCHEDULED},
+    OrderStatus.QUALITY_INSPECTION: {OrderStatus.PICKUP_SCHEDULED, OrderStatus.READY_FOR_PICKUP, OrderStatus.STITCHING_STARTED},
+    OrderStatus.PICKUP_SCHEDULED: {OrderStatus.PICKED_UP, OrderStatus.OUT_FOR_DELIVERY},
     OrderStatus.OUT_FOR_DELIVERY: {OrderStatus.DELIVERED, OrderStatus.FAILED_DELIVERY},
     OrderStatus.FAILED_DELIVERY: {OrderStatus.PICKUP_SCHEDULED, OrderStatus.OUT_FOR_DELIVERY, OrderStatus.DISPUTED},
     OrderStatus.DELIVERED: {OrderStatus.COMPLETED, OrderStatus.ALTERATION_REQUESTED, OrderStatus.DISPUTED},
-    OrderStatus.ALTERATION_REQUESTED: {OrderStatus.STITCHING_STARTED, OrderStatus.DISPUTED},
+    OrderStatus.ALTERATION_REQUESTED: {OrderStatus.STITCHING_STARTED, OrderStatus.STITCHING_IN_PROGRESS, OrderStatus.DISPUTED},
     OrderStatus.REJECTED: {OrderStatus.TAILOR_ASSIGNED, OrderStatus.CANCELLED},
     OrderStatus.COMPLETED: set(),
     OrderStatus.CANCELLED: set(),
@@ -92,6 +154,11 @@ class Order(UUIDTimeStampedModel):
     total_inr = models.DecimalField(max_digits=10, decimal_places=2, default=0)
 
     is_draft = models.BooleanField(default=False, db_index=True)
+    garment_type = models.CharField(max_length=100, blank=True)
+    quoted_amount_inr = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    quotation_notes = models.TextField(blank=True)
+    quotation_sent_at = models.DateTimeField(null=True, blank=True)
+    quotation_approved_at = models.DateTimeField(null=True, blank=True)
     scheduled_pickup_slot = models.CharField(max_length=120, blank=True)
     estimated_due_date = models.DateField(null=True, blank=True)
     customer_instructions = models.TextField(blank=True)
@@ -228,8 +295,10 @@ class Delivery(UUIDTimeStampedModel):
     class DeliveryStatus(models.TextChoices):
         ASSIGNED = "assigned", "Assigned"
         PICKUP_SCHEDULED = "pickup_scheduled", "Pickup Scheduled"
+        ARRIVED_PICKUP = "arrived_pickup", "Arrived at Pickup"
         PICKED_UP = "picked_up", "Picked Up (OTP Verified)"
         OUT_FOR_DELIVERY = "out_for_delivery", "Out for Delivery"
+        ARRIVED_DESTINATION = "arrived_destination", "Arrived at Destination"
         DELIVERED = "delivered", "Delivered (OTP Verified)"
         FAILED = "failed", "Failed"
 
@@ -243,7 +312,23 @@ class Delivery(UUIDTimeStampedModel):
     delivery_address_snapshot = models.TextField(blank=True)
     pickup_otp_hash = models.CharField(max_length=128, blank=True)
     delivery_otp_hash = models.CharField(max_length=128, blank=True)
+    proof_image_url = models.URLField(blank=True)
+    notes = models.TextField(blank=True)
     scheduled_at = models.DateTimeField(null=True, blank=True)
     picked_up_at = models.DateTimeField(null=True, blank=True)
     delivered_at = models.DateTimeField(null=True, blank=True)
     delivery_fee_inr = models.DecimalField(max_digits=10, decimal_places=2, default=40)
+
+    ALLOWED_TRANSITIONS: dict[str, set[str]] = {
+        DeliveryStatus.ASSIGNED: {DeliveryStatus.PICKUP_SCHEDULED, DeliveryStatus.ARRIVED_PICKUP, DeliveryStatus.PICKED_UP, DeliveryStatus.FAILED},
+        DeliveryStatus.PICKUP_SCHEDULED: {DeliveryStatus.ARRIVED_PICKUP, DeliveryStatus.PICKED_UP, DeliveryStatus.FAILED},
+        DeliveryStatus.ARRIVED_PICKUP: {DeliveryStatus.PICKED_UP, DeliveryStatus.FAILED},
+        DeliveryStatus.PICKED_UP: {DeliveryStatus.OUT_FOR_DELIVERY, DeliveryStatus.ARRIVED_DESTINATION, DeliveryStatus.DELIVERED, DeliveryStatus.FAILED},
+        DeliveryStatus.OUT_FOR_DELIVERY: {DeliveryStatus.ARRIVED_DESTINATION, DeliveryStatus.DELIVERED, DeliveryStatus.FAILED},
+        DeliveryStatus.ARRIVED_DESTINATION: {DeliveryStatus.DELIVERED, DeliveryStatus.FAILED},
+        DeliveryStatus.DELIVERED: set(),
+        DeliveryStatus.FAILED: {DeliveryStatus.PICKUP_SCHEDULED, DeliveryStatus.OUT_FOR_DELIVERY},
+    }
+
+    def can_transition_to(self, next_status: str) -> bool:
+        return next_status in self.ALLOWED_TRANSITIONS.get(self.status, set())

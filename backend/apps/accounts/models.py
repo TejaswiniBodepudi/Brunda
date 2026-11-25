@@ -159,6 +159,10 @@ class TailorProfile(UUIDTimeStampedModel):
     )
     upi_id = models.CharField(max_length=100, blank=True)
     assisted_by_shg_coordinator = models.BooleanField(default=False)
+    working_hours = models.CharField(max_length=120, default="9:30 AM - 7:00 PM")
+    weekly_availability = models.JSONField(default=dict, blank=True)
+    max_active_orders = models.PositiveSmallIntegerField(default=8)
+    portfolio_items = models.JSONField(default=list, blank=True)
 
     class Meta:
         indexes = [
@@ -183,6 +187,8 @@ class BoutiqueProfile(UUIDTimeStampedModel):
     state = models.CharField(max_length=80, default="Andhra Pradesh")
     gst_number = models.CharField(max_length=32, blank=True)
     opening_hours = models.CharField(max_length=100, default="10:00 AM - 8:30 PM")
+    contact_phone = models.CharField(max_length=20, blank=True)
+    contact_email = models.EmailField(blank=True)
     rating_avg = models.DecimalField(max_digits=3, decimal_places=2, default=0)
     reviews_count = models.PositiveIntegerField(default=0)
     verification_status = models.CharField(

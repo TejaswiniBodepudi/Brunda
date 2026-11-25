@@ -1,10 +1,14 @@
 import uuid
 from decimal import Decimal
+from urllib.parse import quote_plus
 from django.db import transaction
 from rest_framework import serializers
 from apps.accounts.models import AuditLog, UserRole
+from apps.engagement.models import Notification
+from apps.engagement.services import notify_user
 from .models import (
     Commission,
+    Delivery,
     Order,
     OrderItem,
     OrderStatus,
@@ -40,6 +44,12 @@ class OrderSerializer(serializers.ModelSerializer):
     items = OrderItemSerializer(many=True)
     status_history = OrderStatusHistorySerializer(many=True, read_only=True)
     customer_name = serializers.CharField(source="customer.full_name", read_only=True)
+    tailor_name = serializers.CharField(source="tailor.display_name", read_only=True, default=None)
+    boutique_name = serializers.CharField(source="boutique.business_name", read_only=True, default=None)
+    measurement_profile_summary = serializers.SerializerMethodField()
+    commission_detail = serializers.SerializerMethodField()
+    pickup_address_text = serializers.SerializerMethodField()
+    delivery_address_text = serializers.SerializerMethodField()
 
     class Meta:
         model = Order
@@ -49,11 +59,17 @@ class OrderSerializer(serializers.ModelSerializer):
             "customer",
             "customer_name",
             "tailor",
+            "tailor_name",
             "boutique",
+            "boutique_name",
             "measurement_profile",
+            "measurement_profile_summary",
             "pickup_address",
+            "pickup_address_text",
             "delivery_address",
+            "delivery_address_text",
             "order_type",
+            "garment_type",
             "status",
             "city",
             "subtotal_inr",
@@ -61,6 +77,11 @@ class OrderSerializer(serializers.ModelSerializer):
             "discount_inr",
             "tax_inr",
             "total_inr",
+            "quoted_amount_inr",
+            "quotation_notes",
+            "quotation_sent_at",
+            "quotation_approved_at",
+            "commission_detail",
             "is_draft",
             "scheduled_pickup_slot",
             "estimated_due_date",
@@ -78,9 +99,61 @@ class OrderSerializer(serializers.ModelSerializer):
             "status",
             "subtotal_inr",
             "total_inr",
+            "quoted_amount_inr",
+            "quotation_notes",
+            "quotation_sent_at",
+            "quotation_approved_at",
             "created_at",
             "updated_at",
         ]
+
+    def get_measurement_profile_summary(self, obj: Order):
+        mp = obj.measurement_profile
+        if not mp:
+            return None
+        request = self.context.get("request")
+        if request and request.user.is_authenticated:
+            user = request.user
+            allowed = (
+                user == obj.customer
+                or user.role == UserRole.ADMIN
+                or (user.role == UserRole.TAILOR and obj.tailor and obj.tailor.user == user)
+            )
+            if not allowed:
+                return None
+        return {
+            "id": str(mp.id),
+            "profile_name": mp.profile_name,
+            "garment_type": mp.garment_type,
+            "unit": mp.unit,
+            "values": [
+                {"metric_key": v.metric_key, "label_en": v.label_en, "label_te": v.label_te, "value": str(v.value)}
+                for v in mp.values.all()
+            ],
+        }
+
+    def get_commission_detail(self, obj: Order):
+        comm = getattr(obj, "commission", None)
+        if not comm:
+            return None
+        return {
+            "gross_amount_inr": str(comm.gross_amount_inr),
+            "platform_rate_percent": str(comm.platform_rate_percent),
+            "platform_fee_inr": str(comm.platform_fee_inr),
+            "partner_net_inr": str(comm.partner_net_inr),
+        }
+
+    def get_pickup_address_text(self, obj: Order) -> str:
+        addr = obj.pickup_address
+        if not addr:
+            return ""
+        return f"{addr.line1}, {addr.area or addr.city}, {addr.city} - {addr.pincode}"
+
+    def get_delivery_address_text(self, obj: Order) -> str:
+        addr = obj.delivery_address
+        if not addr:
+            return ""
+        return f"{addr.line1}, {addr.area or addr.city}, {addr.city} - {addr.pincode}"
 
     @transaction.atomic
     def create(self, validated_data: dict) -> Order:
@@ -92,12 +165,30 @@ class OrderSerializer(serializers.ModelSerializer):
         if customer.role != UserRole.CUSTOMER:
             raise serializers.ValidationError("Only customer accounts can place new orders.")
 
+        mp = validated_data.get("measurement_profile")
+        if mp and mp.customer != customer:
+            raise serializers.ValidationError({"measurement_profile": "You can only attach your own measurement profile."})
+
+        pickup_addr = validated_data.get("pickup_address")
+        if pickup_addr and pickup_addr.user != customer:
+            raise serializers.ValidationError({"pickup_address": "Invalid pickup address."})
+
+        delivery_addr = validated_data.get("delivery_address")
+        if delivery_addr and delivery_addr.user != customer:
+            raise serializers.ValidationError({"delivery_address": "Invalid delivery address."})
+
+        initial_status = (
+            OrderStatus.REQUESTED
+            if validated_data.get("order_type") == Order.OrderType.CUSTOM_STITCHING and validated_data.get("tailor")
+            else OrderStatus.PLACED
+        )
+
         order_number = f"TS-{uuid.uuid4().hex[:8].upper()}"
         subtotal = Decimal("0.00")
         order = Order.objects.create(
             order_number=order_number,
             customer=customer,
-            status=OrderStatus.PLACED,
+            status=initial_status,
             **validated_data,
         )
 
@@ -124,7 +215,7 @@ class OrderSerializer(serializers.ModelSerializer):
         OrderStatusHistory.objects.create(
             order=order,
             from_status="",
-            to_status=OrderStatus.PLACED,
+            to_status=initial_status,
             changed_by=customer,
             note="Order created",
         )
@@ -135,6 +226,28 @@ class OrderSerializer(serializers.ModelSerializer):
             resource_id=str(order.id),
             metadata={"order_number": order.order_number, "total_inr": str(order.total_inr)},
         )
+
+        if order.tailor:
+            notify_user(
+                recipient=order.tailor.user,
+                event_type=Notification.EventType.NEW_ORDER,
+                title_en=f"New stitching request {order.order_number}",
+                title_te=f"కొత్త కుట్టు అభ్యర్థన {order.order_number}",
+                body_en=f"{customer.full_name} sent a stitching request for {order.garment_type or 'custom outfit'}.",
+                body_te=f"{customer.full_name} కొత్త కుట్టు ఆర్డర్ పంపారు.",
+                metadata={"order_id": str(order.id)},
+            )
+        if order.boutique:
+            notify_user(
+                recipient=order.boutique.user,
+                event_type=Notification.EventType.NEW_ORDER,
+                title_en=f"New boutique order {order.order_number}",
+                title_te=f"కొత్త బొటిక్ ఆర్డర్ {order.order_number}",
+                body_en=f"Order {order.order_number} placed for ₹{order.total_inr}.",
+                body_te=f"₹{order.total_inr} విలువైన కొత్త బొటిక్ ఆర్డర్ వచ్చింది.",
+                metadata={"order_id": str(order.id)},
+            )
+
         return order
 
 
@@ -153,3 +266,45 @@ class PaymentSerializer(serializers.ModelSerializer):
             "created_at",
         ]
         read_only_fields = fields
+
+
+class DeliveryAssignmentSerializer(serializers.ModelSerializer):
+    order_number = serializers.CharField(source="order.order_number", read_only=True)
+    order_status = serializers.CharField(source="order.status", read_only=True)
+    city = serializers.CharField(source="order.city", read_only=True)
+    pickup_map_url = serializers.SerializerMethodField()
+    delivery_map_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Delivery
+        fields = [
+            "id",
+            "order",
+            "order_number",
+            "order_status",
+            "city",
+            "task_type",
+            "status",
+            "pickup_address_snapshot",
+            "delivery_address_snapshot",
+            "pickup_map_url",
+            "delivery_map_url",
+            "proof_image_url",
+            "notes",
+            "scheduled_at",
+            "picked_up_at",
+            "delivered_at",
+            "delivery_fee_inr",
+            "created_at",
+        ]
+        read_only_fields = fields
+
+    def get_pickup_map_url(self, obj: Delivery) -> str:
+        if not obj.pickup_address_snapshot:
+            return ""
+        return f"https://www.google.com/maps/search/?api=1&query={quote_plus(obj.pickup_address_snapshot)}"
+
+    def get_delivery_map_url(self, obj: Delivery) -> str:
+        if not obj.delivery_address_snapshot:
+            return ""
+        return f"https://www.google.com/maps/search/?api=1&query={quote_plus(obj.delivery_address_snapshot)}"

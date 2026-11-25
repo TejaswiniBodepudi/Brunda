@@ -21,6 +21,11 @@ class NotificationViewSet(viewsets.ReadOnlyModelViewSet):
         notification.save(update_fields=["is_read", "updated_at"])
         return Response(NotificationSerializer(notification).data, status=status.HTTP_200_OK)
 
+    @action(detail=False, methods=["post"], url_path="read-all")
+    def mark_all_read(self, request):
+        updated = Notification.objects.filter(recipient=request.user, is_read=False).update(is_read=True)
+        return Response({"marked_read": updated}, status=status.HTTP_200_OK)
+
 
 class SupportTicketViewSet(viewsets.ModelViewSet):
     serializer_class = SupportTicketSerializer
