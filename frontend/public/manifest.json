@@ -1,0 +1,12 @@
+{
+  "name": "TEJSTITCH — Indian Tailoring & Fashion Marketplace",
+  "short_name": "TEJSTITCH",
+  "description": "Connect with trusted local tailors, women SHG tailors, and boutiques in Guntur and across India.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFF9F2",
+  "theme_color": "#641E36",
+  "lang": "te",
+  "orientation": "portrait-primary",
+  "icons": []
+}
