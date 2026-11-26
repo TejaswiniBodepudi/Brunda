@@ -76,6 +76,12 @@ def test_cross_role_dashboard_access_blocked(setup_actors):
     assert client.get("/api/v1/dashboard/delivery/overview/").status_code == 403
     assert client.get("/api/v1/admin/overview/").status_code == 403
 
+    client.force_authenticate(user=setup_actors["admin"])
+    assert client.get("/api/v1/admin/overview/").status_code == 200
+    assert client.get("/api/v1/dashboard/tailor/overview/").status_code == 403
+    assert client.get("/api/v1/dashboard/boutique/overview/").status_code == 403
+    assert client.get("/api/v1/dashboard/delivery/overview/").status_code == 403
+
 
 @pytest.mark.django_db
 def test_tailor_quotation_approval_and_isolation(setup_actors):

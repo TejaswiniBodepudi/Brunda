@@ -3,6 +3,7 @@ from django.db.models import Count, Sum
 from django.db.models.functions import TruncDate
 from django.utils import timezone
 from rest_framework import generics, permissions, status, viewsets
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -25,6 +26,13 @@ from .models import (
 )
 from .permissions import IsAdminRole, IsBoutique, IsCustomer, IsDeliveryAgent, IsTailor
 from .serializers import UserSerializer
+
+
+def _require_profile(user, attr: str, label: str):
+    profile = getattr(user, attr, None)
+    if profile is None:
+        raise PermissionDenied(f"A {label} profile is required for this endpoint.")
+    return profile
 
 
 class CustomerDashboardOverviewView(APIView):
@@ -82,7 +90,7 @@ class TailorDashboardOverviewView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsTailor]
 
     def get(self, request):
-        tailor = request.user.tailor_profile
+        tailor = _require_profile(request.user, "tailor_profile", "tailor")
         orders = Order.objects.filter(tailor=tailor)
         today = timezone.localdate()
         month_start = today.replace(day=1)
@@ -137,7 +145,7 @@ class TailorEarningsView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsTailor]
 
     def get(self, request):
-        tailor = request.user.tailor_profile
+        tailor = _require_profile(request.user, "tailor_profile", "tailor")
         completed_statuses = {OrderStatus.DELIVERED, OrderStatus.COMPLETED}
         commissions = Commission.objects.filter(
             order__tailor=tailor, order__status__in=completed_statuses
@@ -217,10 +225,10 @@ class TailorProfileSelfView(APIView):
         }
 
     def get(self, request):
-        return Response(self._serialize(request.user.tailor_profile))
+        return Response(self._serialize(_require_profile(request.user, "tailor_profile", "tailor")))
 
     def patch(self, request):
-        t = request.user.tailor_profile
+        t = _require_profile(request.user, "tailor_profile", "tailor")
         editable = [
             "display_name",
             "display_name_te",
@@ -254,7 +262,7 @@ class BoutiqueDashboardOverviewView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsBoutique]
 
     def get(self, request):
-        boutique = request.user.boutique_profile
+        boutique = _require_profile(request.user, "boutique_profile", "boutique")
         products = Product.objects.filter(boutique=boutique)
         out_of_stock_products = (
             products.filter(variants__stock_quantity=0).distinct().count()
@@ -307,10 +315,10 @@ class BoutiqueProfileSelfView(APIView):
         }
 
     def get(self, request):
-        return Response(self._serialize(request.user.boutique_profile))
+        return Response(self._serialize(_require_profile(request.user, "boutique_profile", "boutique")))
 
     def patch(self, request):
-        b = request.user.boutique_profile
+        b = _require_profile(request.user, "boutique_profile", "boutique")
         for field in [
             "business_name",
             "business_name_te",
@@ -335,7 +343,7 @@ class DeliveryDashboardOverviewView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsDeliveryAgent]
 
     def get(self, request):
-        agent = request.user.delivery_profile
+        agent = _require_profile(request.user, "delivery_profile", "delivery agent")
         deliveries = Delivery.objects.filter(agent=agent)
         today = timezone.localdate()
         completed = deliveries.filter(status=Delivery.DeliveryStatus.DELIVERED)
@@ -361,7 +369,7 @@ class DeliveryProfileSelfView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsDeliveryAgent]
 
     def get(self, request):
-        d = request.user.delivery_profile
+        d = _require_profile(request.user, "delivery_profile", "delivery agent")
         return Response(
             {
                 "id": str(d.id),
@@ -376,7 +384,7 @@ class DeliveryProfileSelfView(APIView):
         )
 
     def patch(self, request):
-        d = request.user.delivery_profile
+        d = _require_profile(request.user, "delivery_profile", "delivery agent")
         for field in ["vehicle_type", "vehicle_number", "service_zones", "city", "duty_status"]:
             if field in request.data:
                 setattr(d, field, request.data[field])

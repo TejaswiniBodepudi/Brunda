@@ -87,13 +87,10 @@ def is_email_configured() -> bool:
     backend = getattr(settings, "EMAIL_BACKEND", "")
     if "console" in backend.lower() or "dummy" in backend.lower():
         return False
-    # Allow explicit Django locmem test backend when EMAIL_HOST is configured or in explicit email tests
-    if "locmem" in backend.lower():
-        return is_value_configured(getattr(settings, "EMAIL_HOST", "")) or is_value_configured(
-            getattr(settings, "EMAIL_HOST_USER", "")
-        )
-    return is_value_configured(getattr(settings, "EMAIL_HOST", "")) and is_value_configured(
-        getattr(settings, "EMAIL_HOST_USER", "")
+    return (
+        is_value_configured(getattr(settings, "EMAIL_HOST", ""))
+        and is_value_configured(getattr(settings, "EMAIL_HOST_USER", ""))
+        and is_value_configured(getattr(settings, "EMAIL_HOST_PASSWORD", ""))
     )
 
 

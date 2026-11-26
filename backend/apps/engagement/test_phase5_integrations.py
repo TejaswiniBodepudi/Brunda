@@ -137,6 +137,7 @@ def test_consent_enforced_and_multi_channel_dispatch_with_idempotency(integratio
         EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
         EMAIL_HOST="smtp.tejstitch.in",
         EMAIL_HOST_USER="alerts@tejstitch.in",
+        EMAIL_HOST_PASSWORD="live_smtp_password_test",
         SMS_PROVIDER="generic_http",
         SMS_API_URL="https://sms.example.test/send",
         SMS_API_KEY="live_sms_key_test",
