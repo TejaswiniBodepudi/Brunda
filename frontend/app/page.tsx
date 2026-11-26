@@ -18,6 +18,7 @@ import {
   Ruler,
   Scissors,
   Search,
+  ShieldCheck,
   ShoppingBag,
   Sparkles,
   Store,
@@ -27,10 +28,14 @@ import {
 import { AP_REGIONAL_WEAVES } from '@/components/studios/FabricExplorer';
 import { useI18n } from '@/lib/i18n';
 import {
+  BoutiqueItem,
+  fetchBoutiques,
   fetchCategories,
   fetchProducts,
+  fetchSearchSuggestions,
   fetchTailors,
   ProductItem,
+  SearchSuggestionItem,
   ServiceCategory,
   TailorItem,
 } from '@/lib/api/catalog';
@@ -50,14 +55,19 @@ type NewsletterValues = z.infer<typeof newsletterSchema>;
 
 export default function HomePage() {
   const { t, locale } = useI18n();
+  const hs = t.marketplaceDiscovery.homeSections;
   const router = useRouter();
 
   const [serviceQuery, setServiceQuery] = useState('');
   const [locationQuery, setLocationQuery] = useState('Guntur');
+  const [heroSuggestions, setHeroSuggestions] = useState<SearchSuggestionItem[]>([]);
+  const [showHeroSuggestions, setShowHeroSuggestions] = useState(false);
 
   const [categories, setCategories] = useState<ServiceCategory[]>([]);
   const [tailors, setTailors] = useState<TailorItem[]>([]);
-  const [products, setProducts] = useState<ProductItem[]>([]);
+  const [boutiques, setBoutiques] = useState<BoutiqueItem[]>([]);
+  const [trendingProducts, setTrendingProducts] = useState<ProductItem[]>([]);
+  const [recentProducts, setRecentProducts] = useState<ProductItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [newsletterSaved, setNewsletterSaved] = useState(false);
@@ -73,10 +83,20 @@ export default function HomePage() {
     setLoading(true);
     setLoadError(null);
     try {
-      const [cats, tlrs, prods] = await Promise.all([fetchCategories(), fetchTailors(), fetchProducts()]);
+      const [cats, tlrs, btqs, trending, recent] = await Promise.all([
+        fetchCategories(),
+        fetchTailors(),
+        fetchBoutiques(),
+        fetchProducts({ ordering: 'relevance', page_size: 4 }),
+        fetchProducts({ ordering: '-created_at', page_size: 8 }),
+      ]);
       setCategories(cats);
       setTailors(tlrs);
-      setProducts(prods);
+      setBoutiques(btqs);
+      setTrendingProducts(trending.slice(0, 4));
+      const trendingIds = new Set(trending.slice(0, 4).map((p) => p.id));
+      const distinctRecent = recent.filter((p) => !trendingIds.has(p.id));
+      setRecentProducts((distinctRecent.length > 0 ? distinctRecent : recent).slice(0, 4));
     } catch {
       setLoadError(t.network.backendUnavailable);
     } finally {
@@ -88,12 +108,26 @@ export default function HomePage() {
     loadMarketplace();
   }, [loadMarketplace]);
 
+  useEffect(() => {
+    const q = serviceQuery.trim();
+    if (q.length < 2) {
+      setHeroSuggestions([]);
+      return;
+    }
+    const timer = setTimeout(() => {
+      fetchSearchSuggestions(q)
+        .then(setHeroSuggestions)
+        .catch(() => setHeroSuggestions([]));
+    }, 220);
+    return () => clearTimeout(timer);
+  }, [serviceQuery]);
+
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     const params = new URLSearchParams();
     if (serviceQuery.trim()) params.set('q', serviceQuery.trim());
     if (locationQuery.trim()) params.set('city', locationQuery.trim());
-    router.push(`/tailors?${params.toString()}`);
+    router.push(`/boutique?${params.toString()}`);
   };
 
   const onNewsletterSubmit = () => {
@@ -212,37 +246,76 @@ export default function HomePage() {
               </Link>
             </div>
 
-            {/* Search by Service & Location */}
-            <form
-              onSubmit={handleSearch}
-              className="bg-white rounded-2xl border border-tejstitch-gold/30 shadow-fashion p-3 flex flex-col sm:flex-row gap-2.5 min-w-0"
-            >
-              <div className="flex-1 min-w-0 flex items-center gap-2 px-3 min-h-[48px] rounded-xl bg-tejstitch-ivory">
-                <Search className="w-4 h-4 text-tejstitch-wine shrink-0" />
-                <input
-                  type="text"
-                  value={serviceQuery}
-                  onChange={(e) => setServiceQuery(e.target.value)}
-                  placeholder={t.hero.searchServicePlaceholder}
-                  aria-label={t.hero.searchServicePlaceholder}
-                  className="w-full min-w-0 bg-transparent text-sm sm:text-base text-tejstitch-charcoal placeholder:text-stone-500 focus:outline-none"
-                />
-              </div>
-              <div className="sm:w-52 min-w-0 flex items-center gap-2 px-3 min-h-[48px] rounded-xl bg-tejstitch-ivory">
-                <MapPin className="w-4 h-4 text-tejstitch-terracotta shrink-0" />
-                <input
-                  type="text"
-                  value={locationQuery}
-                  onChange={(e) => setLocationQuery(e.target.value)}
-                  placeholder={t.hero.searchLocationPlaceholder}
-                  aria-label={t.hero.searchLocationPlaceholder}
-                  className="w-full min-w-0 bg-transparent text-sm sm:text-base text-tejstitch-charcoal placeholder:text-stone-500 focus:outline-none"
-                />
-              </div>
-              <Button type="submit" variant="primary" className="shrink-0">
-                {t.hero.searchButton}
-              </Button>
-            </form>
+            {/* Search by Product, Fabric, Tailor & Location */}
+            <div className="relative">
+              <form
+                onSubmit={handleSearch}
+                className="bg-white rounded-2xl border border-tejstitch-gold/30 shadow-fashion p-3 flex flex-col sm:flex-row gap-2.5 min-w-0"
+              >
+                <div className="flex-1 min-w-0 flex items-center gap-2 px-3 min-h-[48px] rounded-xl bg-tejstitch-ivory">
+                  <Search className="w-4 h-4 text-tejstitch-wine shrink-0" />
+                  <input
+                    type="text"
+                    value={serviceQuery}
+                    onFocus={() => setShowHeroSuggestions(true)}
+                    onBlur={() => setTimeout(() => setShowHeroSuggestions(false), 180)}
+                    onChange={(e) => {
+                      setServiceQuery(e.target.value);
+                      setShowHeroSuggestions(true);
+                    }}
+                    placeholder={t.hero.searchServicePlaceholder}
+                    aria-label={t.hero.searchServicePlaceholder}
+                    className="w-full min-w-0 bg-transparent text-sm sm:text-base text-tejstitch-charcoal placeholder:text-stone-500 focus:outline-none"
+                  />
+                </div>
+                <div className="sm:w-52 min-w-0 flex items-center gap-2 px-3 min-h-[48px] rounded-xl bg-tejstitch-ivory">
+                  <MapPin className="w-4 h-4 text-tejstitch-terracotta shrink-0" />
+                  <input
+                    type="text"
+                    value={locationQuery}
+                    onChange={(e) => setLocationQuery(e.target.value)}
+                    placeholder={t.hero.searchLocationPlaceholder}
+                    aria-label={t.hero.searchLocationPlaceholder}
+                    className="w-full min-w-0 bg-transparent text-sm sm:text-base text-tejstitch-charcoal placeholder:text-stone-500 focus:outline-none"
+                  />
+                </div>
+                <Button type="submit" variant="primary" className="shrink-0">
+                  {t.hero.searchButton}
+                </Button>
+              </form>
+
+              {showHeroSuggestions && heroSuggestions.length > 0 && (
+                <div
+                  role="listbox"
+                  aria-label={t.marketplaceDiscovery.suggestionsTitle}
+                  className="absolute z-30 left-0 right-0 mt-1.5 rounded-2xl bg-white border border-tejstitch-gold/40 shadow-fashion-lg overflow-hidden"
+                >
+                  <p className="px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-tejstitch-terracotta bg-[#FAF5EC] border-b border-tejstitch-beige">
+                    {t.marketplaceDiscovery.suggestionsTitle}
+                  </p>
+                  <ul className="max-h-60 overflow-y-auto divide-y divide-tejstitch-beige/60">
+                    {heroSuggestions.map((sg) => (
+                      <li key={`${sg.type}-${sg.id}`}>
+                        <button
+                          type="button"
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            setShowHeroSuggestions(false);
+                            router.push(sg.href);
+                          }}
+                          className="w-full px-4 py-2.5 text-left hover:bg-tejstitch-cream flex items-center justify-between gap-2 text-xs sm:text-sm"
+                        >
+                          <span className="font-semibold text-tejstitch-charcoal truncate">
+                            {locale === 'te' && sg.label_te ? sg.label_te : sg.label}
+                          </span>
+                          <span className="text-xs text-stone-500 shrink-0">{sg.sub}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
           </motion.div>
 
           {/* Authentic Indian Editorial Photography Grid */}
@@ -334,12 +407,13 @@ export default function HomePage() {
         </Card>
       </section>
 
-      {/* 7: INDIAN CATEGORIES (12 TRADITIONAL & CUSTOM TAILORING CATEGORIES) */}
+      {/* 7: INDIAN CATEGORIES (ALL CATEGORIES FROM DB) */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 py-14 space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <Badge variant="terracotta" className="mb-2">
-              {locale === 'te' ? '12 సంప్రదాయ & కస్టమ్ విభాగాలు' : '12 Indian Fashion & Stitching Categories'}
+              {categories.length || 13}{' '}
+              {locale === 'te' ? 'భారతీయ ఫ్యాషన్ & కుట్టు విభాగాలు' : 'Indian Fashion & Stitching Categories'}
             </Badge>
             <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-tejstitch-wine">
               {t.home.categoriesTitle}
@@ -371,14 +445,14 @@ export default function HomePage() {
             }
           />
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
             {categories.map((cat) => {
               const targetHref =
                 cat.slug === 'fabrics-materials'
                   ? '/fabrics'
-                  : cat.slug === 'sarees'
-                  ? `/boutique?category=${encodeURIComponent(cat.id)}`
-                  : `/tailors?service=${encodeURIComponent(cat.slug)}`;
+                  : ['custom-stitching', 'alterations'].includes(cat.slug)
+                  ? `/tailors?service=${encodeURIComponent(cat.slug)}`
+                  : `/boutique?category=${encodeURIComponent(cat.id)}`;
               return (
                 <Link key={cat.id} href={targetHref}>
                   <Card className="overflow-hidden h-full hover:border-tejstitch-gold transition-colors group bg-white">
@@ -458,6 +532,21 @@ export default function HomePage() {
                     </p>
                   </div>
                 </Card>
+              </Link>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {[
+              { key: 'Ikat', en: 'Ikat', te: 'ఇక్కత్' },
+              { key: 'Banarasi', en: 'Banarasi', te: 'బనారసీ' },
+              { key: 'Kanchipuram', en: 'Kanchipuram', te: 'కంచి పట్టు' },
+              { key: 'Chikankari', en: 'Chikankari', te: 'చికన్‌కారీ' },
+            ].map((reg) => (
+              <Link key={reg.key} href={`/boutique?tradition=${encodeURIComponent(reg.key)}`}>
+                <span className="inline-flex items-center min-h-[38px] px-4 rounded-full bg-white border border-tejstitch-beige text-xs font-semibold text-tejstitch-wine hover:border-tejstitch-gold transition-colors">
+                  {locale === 'te' ? reg.te : reg.en} →
+                </span>
               </Link>
             ))}
           </div>
@@ -572,16 +661,17 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 9: FEATURED BOUTIQUE PRODUCTS */}
+      {/* 9: TRENDING INDIAN FASHION */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 py-14 space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
+            <Badge variant="gold" className="mb-2">{hs.trendingBadge}</Badge>
             <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-tejstitch-wine">
-              {t.home.featuredBoutiqueTitle}
+              {hs.trendingTitle}
             </h2>
-            <p className="text-sm sm:text-base text-stone-600 mt-1">{t.home.featuredBoutiqueSubtitle}</p>
+            <p className="text-sm sm:text-base text-stone-600 mt-1">{hs.trendingSubtitle}</p>
           </div>
-          <Link href="/boutique">
+          <Link href="/boutique?ordering=relevance">
             <Button variant="outline" size="sm">
               {t.home.viewAllBoutique}
               <ArrowRight className="w-4 h-4" />
@@ -590,7 +680,7 @@ export default function HomePage() {
         </div>
 
         {loading ? (
-          <LoadingSkeletonGrid count={3} />
+          <LoadingSkeletonGrid count={4} />
         ) : loadError ? (
           <ErrorStateCard
             title={locale === 'te' ? 'బొటిక్ ఉత్పత్తులు లోడ్ కాలేదు' : 'Unable to fetch boutique catalogue'}
@@ -598,16 +688,150 @@ export default function HomePage() {
             onRetry={loadMarketplace}
             retryLabel={t.network.retry}
           />
-        ) : products.length === 0 ? (
+        ) : trendingProducts.length === 0 ? (
           <EmptyStateCard title={t.boutiquePage.emptyTitle} body={t.boutiquePage.emptyBody} />
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {products.slice(0, 4).map((product) => (
+            {trendingProducts.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}
           </div>
         )}
       </section>
+
+      {/* FEATURED LOCAL BOUTIQUES + TRADITIONAL & CONTEMPORARY COLLECTIONS */}
+      <section className="bg-[#FAF5EC] border-y border-tejstitch-beige py-14">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-12">
+          {/* Featured Local Boutiques */}
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <Badge variant="deepgreen" className="mb-2">{hs.localBoutiquesBadge}</Badge>
+                <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-tejstitch-wine">
+                  {hs.localBoutiquesTitle}
+                </h2>
+                <p className="text-sm sm:text-base text-stone-600 mt-1">{hs.localBoutiquesSubtitle}</p>
+              </div>
+              <Link href="/boutiques">
+                <Button variant="outline" size="sm">
+                  {hs.exploreBoutiquesBtn}
+                  <ArrowRight className="w-4 h-4" />
+                </Button>
+              </Link>
+            </div>
+
+            {boutiques.length > 0 && (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                {boutiques.slice(0, 3).map((b) => (
+                  <Link key={b.id} href={`/boutique?boutique=${encodeURIComponent(b.id)}`}>
+                    <Card className="p-5 bg-white border-tejstitch-beige hover:border-tejstitch-gold h-full flex items-center gap-4">
+                      <div className="h-16 w-16 rounded-2xl overflow-hidden bg-tejstitch-beige shrink-0">
+                        <SafeImage
+                          src={b.logo_url || '/images/indian/cat-sarees.jpg'}
+                          alt={b.business_name}
+                          className="w-full h-full"
+                        />
+                      </div>
+                      <div className="min-w-0 space-y-1">
+                        <h3 className="font-editorial text-lg font-bold text-tejstitch-wine truncate">
+                          {locale === 'te' && b.business_name_te ? b.business_name_te : b.business_name}
+                        </h3>
+                        <p className="text-xs text-stone-500 flex items-center gap-1 truncate">
+                          <MapPin className="w-3.5 h-3.5 text-tejstitch-terracotta shrink-0" />
+                          {b.address_line ? `${b.address_line}, ` : ''}
+                          {b.city}
+                        </p>
+                      </div>
+                    </Card>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Traditional & Contemporary Collections */}
+          <div className="space-y-6">
+            <div>
+              <Badge variant="terracotta" className="mb-2">{hs.collectionsBadge}</Badge>
+              <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-tejstitch-wine">
+                {hs.collectionsTitle}
+              </h2>
+              <p className="text-sm sm:text-base text-stone-600 mt-1">{hs.collectionsSubtitle}</p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {[
+                {
+                  href: '/boutique?occasion=Bridal',
+                  img: '/images/indian/hero-ap-saree.jpg',
+                  title: hs.colBridalTitle,
+                  desc: hs.colBridalDesc,
+                },
+                {
+                  href: '/boutique?occasion=Festive',
+                  img: '/images/indian/fabric-uppada.jpg',
+                  title: hs.colFestiveTitle,
+                  desc: hs.colFestiveDesc,
+                },
+                {
+                  href: '/boutique?ready_to_wear=true',
+                  img: '/images/indian/cat-kurtis.jpg',
+                  title: hs.colReadyTitle,
+                  desc: hs.colReadyDesc,
+                },
+                {
+                  href: '/boutique?supports_custom_stitch=true',
+                  img: '/images/indian/fabric-kalamkari.jpg',
+                  title: hs.colCustomTitle,
+                  desc: hs.colCustomDesc,
+                },
+              ].map((col) => (
+                <Link key={col.href} href={col.href}>
+                  <Card className="overflow-hidden h-full bg-white hover:border-tejstitch-wine transition-all group">
+                    <div className="h-36 bg-tejstitch-beige overflow-hidden">
+                      <SafeImage
+                        src={col.img}
+                        alt={col.title}
+                        className="w-full h-full group-hover:scale-105 transition-transform duration-500"
+                      />
+                    </div>
+                    <div className="p-4 space-y-1">
+                      <h3 className="font-editorial text-lg font-bold text-tejstitch-wine">{col.title}</h3>
+                      <p className="text-xs text-stone-600 line-clamp-2">{col.desc}</p>
+                    </div>
+                  </Card>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* RECENTLY ADDED PRODUCTS */}
+      {recentProducts.length > 0 && (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 py-14 space-y-6">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <Badge variant="beige" className="mb-2">{hs.recentBadge}</Badge>
+              <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-tejstitch-wine">
+                {hs.recentTitle}
+              </h2>
+              <p className="text-sm sm:text-base text-stone-600 mt-1">{hs.recentSubtitle}</p>
+            </div>
+            <Link href="/boutique?ordering=-created_at">
+              <Button variant="outline" size="sm">
+                {t.home.viewAllBoutique}
+                <ArrowRight className="w-4 h-4" />
+              </Button>
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {recentProducts.map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* 10: HOW TEJSTITCH WORKS */}
       <section className="bg-tejstitch-beige/45 border-y border-tejstitch-beige py-14">
@@ -720,6 +944,35 @@ export default function HomePage() {
           <Link href="/register?role=boutique" className="inline-block pt-1">
             <Button variant="outline">{t.home.becomeBoutiqueCta}</Button>
           </Link>
+        </Card>
+      </section>
+
+      {/* CUSTOMER TRUST & SUPPORT */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-12">
+        <Card className="p-6 sm:p-8 bg-white border-tejstitch-gold/40 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="flex items-start gap-4 max-w-2xl">
+            <span className="h-12 w-12 rounded-2xl bg-[#E9F3EF] text-[#1B4D3E] flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-6 h-6" />
+            </span>
+            <div className="space-y-1">
+              <p className="text-xs font-bold uppercase tracking-wider text-tejstitch-terracotta">
+                {hs.trustBadge}
+              </p>
+              <h2 className="font-editorial text-2xl font-bold text-tejstitch-wine">{hs.trustTitle}</h2>
+              <p className="text-sm text-stone-600">{hs.trustSubtitle}</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-3 shrink-0">
+            <Link href="/contact">
+              <Button variant="primary">
+                <HelpCircle className="w-4 h-4" />
+                {t.tailorDashboard.openSupportDesk}
+              </Button>
+            </Link>
+            <Link href="/privacy">
+              <Button variant="outline">{locale === 'te' ? 'గోప్యతా విధానం' : 'Privacy Policy'}</Button>
+            </Link>
+          </div>
         </Card>
       </section>
 

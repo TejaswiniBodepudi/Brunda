@@ -6,6 +6,7 @@ from .views import (
     BoutiqueProductManageViewSet,
     CartItemViewSet,
     CatalogFacetsView,
+    CatalogSearchSuggestionsView,
     ProductDetailView,
     ProductListView,
     ServiceCategoryListView,
@@ -28,5 +29,6 @@ urlpatterns = [
     path("products/", ProductListView.as_view(), name="catalog-products"),
     path("products/<uuid:pk>/", ProductDetailView.as_view(), name="catalog-product-detail"),
     path("facets/", CatalogFacetsView.as_view(), name="catalog-facets"),
+    path("suggestions/", CatalogSearchSuggestionsView.as_view(), name="catalog-suggestions"),
     path("", include(router.urls)),
 ]

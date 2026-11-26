@@ -155,12 +155,18 @@ export async function fetchCategories(): Promise<ServiceCategory[]> {
 
 export async function fetchTailors(params?: {
   city?: string;
+  service?: string;
+  min_rating?: string;
+  max_price?: string;
   availability?: string;
   search?: string;
   ordering?: string;
 }): Promise<TailorItem[]> {
   const query = new URLSearchParams();
   if (params?.city) query.set('city', params.city);
+  if (params?.service) query.set('service', params.service);
+  if (params?.min_rating) query.set('min_rating', params.min_rating);
+  if (params?.max_price) query.set('max_price', params.max_price);
   if (params?.availability) query.set('availability', params.availability);
   if (params?.search) query.set('search', params.search);
   if (params?.ordering) query.set('ordering', params.ordering);
@@ -212,7 +218,25 @@ export async function fetchProductDetail(id: string): Promise<ProductItem> {
   return apiRequest<ProductItem>(`/catalog/products/${id}/`, { skipAuth: true });
 }
 
-export async function fetchProducts(params?: {
+export interface SearchSuggestionItem {
+  type: 'product' | 'category' | 'tailor' | 'boutique';
+  id: string;
+  label: string;
+  label_te: string;
+  sub: string;
+  href: string;
+}
+
+export async function fetchSearchSuggestions(q: string): Promise<SearchSuggestionItem[]> {
+  if (!q || q.trim().length < 2) return [];
+  const res = await apiRequest<{ suggestions: SearchSuggestionItem[] }>(
+    `/catalog/suggestions/?q=${encodeURIComponent(q.trim())}`,
+    { skipAuth: true }
+  );
+  return res.suggestions || [];
+}
+
+export interface ProductQueryParams {
   city?: string;
   category?: string;
   category_slug?: string;
@@ -229,7 +253,11 @@ export async function fetchProducts(params?: {
   max_price?: string;
   search?: string;
   ordering?: string;
-}): Promise<ProductItem[]> {
+  page?: number;
+  page_size?: number;
+}
+
+function buildProductQuery(params?: ProductQueryParams): string {
   const query = new URLSearchParams();
   if (params?.city) query.set('city', params.city);
   if (params?.category) query.set('category', params.category);
@@ -249,12 +277,28 @@ export async function fetchProducts(params?: {
   if (params?.max_price) query.set('max_price', params.max_price);
   if (params?.search) query.set('search', params.search);
   if (params?.ordering) query.set('ordering', params.ordering);
-  const qs = query.toString();
+  if (params?.page) query.set('page', String(params.page));
+  if (params?.page_size) query.set('page_size', String(params.page_size));
+  return query.toString();
+}
+
+export async function fetchProductsPage(
+  params?: ProductQueryParams
+): Promise<PaginatedResponse<ProductItem>> {
+  const qs = buildProductQuery(params);
   const res = await apiRequest<PaginatedResponse<ProductItem> | ProductItem[]>(
     `/catalog/products/${qs ? `?${qs}` : ''}`,
     { skipAuth: true }
   );
-  return unpackList(res);
+  if (Array.isArray(res)) {
+    return { count: res.length, next: null, previous: null, results: res };
+  }
+  return res;
+}
+
+export async function fetchProducts(params?: ProductQueryParams): Promise<ProductItem[]> {
+  const page = await fetchProductsPage(params);
+  return page.results || [];
 }
 
 export async function submitSupportTicket(payload: {

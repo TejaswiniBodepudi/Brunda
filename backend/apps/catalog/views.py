@@ -1,9 +1,11 @@
+import uuid
 from decimal import Decimal, InvalidOperation
 from django.db import transaction
 from django.db.models import Q
 from rest_framework import generics, permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from apps.accounts.models import BoutiqueProfile, TailorProfile, VerificationStatus
@@ -71,6 +73,12 @@ def _compute_cart_summary(cart: Cart) -> dict:
     }
 
 
+class CatalogPagination(PageNumberPagination):
+    page_size = 20
+    page_size_query_param = "page_size"
+    max_page_size = 50
+
+
 class ServiceCategoryListView(generics.ListAPIView):
     permission_classes = [permissions.AllowAny]
     queryset = ServiceCategory.objects.filter(is_active=True)
@@ -80,17 +88,49 @@ class ServiceCategoryListView(generics.ListAPIView):
 class TailorDiscoveryListView(generics.ListAPIView):
     permission_classes = [permissions.AllowAny]
     serializer_class = TailorDiscoverySerializer
-    filterset_fields = ["city", "availability", "verification_status"]
+    filterset_fields = ["availability", "verification_status"]
     search_fields = ["display_name", "display_name_te", "service_area", "city", "specialties"]
     ordering_fields = ["rating_avg", "starting_price_inr", "completed_orders_count"]
 
     def get_queryset(self):
-        return (
+        qs = (
             TailorProfile.objects.filter(verification_status=VerificationStatus.VERIFIED)
             .select_related("user", "shg")
             .prefetch_related("services", "services__category")
             .order_by("-rating_avg", "-completed_orders_count")
         )
+        params = self.request.query_params
+        city = (params.get("city") or "").strip()
+        if city:
+            qs = qs.filter(Q(city__icontains=city) | Q(service_area__icontains=city))
+
+        service = (params.get("service") or "").strip()
+        if service:
+            service_q = Q(services__category__slug=service, services__is_active=True) | Q(
+                services__title__icontains=service.replace("-", " "), services__is_active=True
+            )
+            try:
+                uuid.UUID(service)
+                service_q |= Q(services__category_id=service, services__is_active=True)
+            except ValueError:
+                pass
+            qs = qs.filter(service_q)
+
+        min_rating = (params.get("min_rating") or "").strip()
+        if min_rating:
+            try:
+                qs = qs.filter(rating_avg__gte=Decimal(min_rating))
+            except InvalidOperation:
+                pass
+
+        max_price = (params.get("max_price") or "").strip()
+        if max_price:
+            try:
+                qs = qs.filter(starting_price_inr__lte=Decimal(max_price))
+            except InvalidOperation:
+                pass
+
+        return qs.distinct()
 
 
 class BoutiqueDiscoveryListView(generics.ListAPIView):
@@ -133,17 +173,28 @@ NAMED_REGIONAL_TRADITIONS = {
 class ProductListView(generics.ListAPIView):
     permission_classes = [permissions.AllowAny]
     serializer_class = ProductSerializer
+    pagination_class = CatalogPagination
     filterset_fields = ["ready_to_wear", "supports_custom_stitch"]
     search_fields = ["name", "name_te", "fabric", "craft_style", "regional_tradition", "occasion", "description"]
     ordering_fields = ["price_inr", "rating_avg", "reviews_count", "created_at"]
 
     def get_queryset(self):
-        qs = (
-            Product.objects.filter(is_active=True)
-            .select_related("boutique", "category")
-            .prefetch_related("variants", "images")
-            .order_by("-created_at")
-        )
+        ordering = (self.request.query_params.get("ordering") or "").strip()
+        if ordering == "relevance":
+            base_qs = (
+                Product.objects.filter(is_active=True)
+                .select_related("boutique", "category")
+                .prefetch_related("variants", "images")
+                .order_by("-reviews_count", "-rating_avg", "-created_at")
+            )
+        else:
+            base_qs = (
+                Product.objects.filter(is_active=True)
+                .select_related("boutique", "category")
+                .prefetch_related("variants", "images")
+                .order_by("-created_at")
+            )
+        qs = base_qs
         params = self.request.query_params
 
         category = (params.get("category") or "").strip()
@@ -263,6 +314,92 @@ class CatalogFacetsView(APIView):
                 "max_price_inr": str(max(prices)) if prices else "0",
             }
         )
+
+
+class CatalogSearchSuggestionsView(APIView):
+    """Lightweight real DB autocomplete suggestions across products, categories, weaves, tailors & boutiques."""
+
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        q = (request.query_params.get("q") or "").strip()
+        if len(q) < 2:
+            return Response({"suggestions": []})
+
+        suggestions = []
+        seen = set()
+
+        for prod in Product.objects.filter(
+            Q(is_active=True) & (Q(name__icontains=q) | Q(name_te__icontains=q) | Q(fabric__icontains=q) | Q(regional_tradition__icontains=q))
+        )[:5]:
+            key = ("product", str(prod.id))
+            if key not in seen:
+                seen.add(key)
+                suggestions.append(
+                    {
+                        "type": "product",
+                        "id": str(prod.id),
+                        "label": prod.name,
+                        "label_te": prod.name_te or prod.name,
+                        "sub": f"₹{prod.price_inr} • {prod.city}",
+                        "href": f"/boutique/{prod.id}",
+                    }
+                )
+
+        for cat in ServiceCategory.objects.filter(
+            Q(is_active=True) & (Q(name__icontains=q) | Q(name_te__icontains=q))
+        )[:3]:
+            key = ("category", str(cat.id))
+            if key not in seen:
+                seen.add(key)
+                suggestions.append(
+                    {
+                        "type": "category",
+                        "id": str(cat.id),
+                        "label": cat.name,
+                        "label_te": cat.name_te or cat.name,
+                        "sub": "Category",
+                        "href": f"/boutique?category={cat.id}",
+                    }
+                )
+
+        for tlr in TailorProfile.objects.filter(
+            Q(verification_status=VerificationStatus.VERIFIED)
+            & (Q(display_name__icontains=q) | Q(display_name_te__icontains=q) | Q(service_area__icontains=q))
+        )[:3]:
+            key = ("tailor", str(tlr.id))
+            if key not in seen:
+                seen.add(key)
+                suggestions.append(
+                    {
+                        "type": "tailor",
+                        "id": str(tlr.id),
+                        "label": tlr.display_name,
+                        "label_te": tlr.display_name_te or tlr.display_name,
+                        "sub": f"{tlr.service_area}, {tlr.city}",
+                        "href": f"/tailors/{tlr.id}",
+                    }
+                )
+
+        for btq in BoutiqueProfile.objects.filter(
+            Q(verification_status=VerificationStatus.VERIFIED)
+            & (Q(business_name__icontains=q) | Q(business_name_te__icontains=q) | Q(city__icontains=q))
+        )[:2]:
+            key = ("boutique", str(btq.id))
+            if key not in seen:
+                seen.add(key)
+                suggestions.append(
+                    {
+                        "type": "boutique",
+                        "id": str(btq.id),
+                        "label": btq.business_name,
+                        "label_te": btq.business_name_te or btq.business_name,
+                        "sub": btq.city,
+                        "href": f"/boutique?boutique={btq.id}",
+                    }
+                )
+
+        return Response({"suggestions": suggestions[:10]})
 
 
 class TailorServiceManageViewSet(viewsets.ModelViewSet):

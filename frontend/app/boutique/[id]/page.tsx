@@ -26,7 +26,7 @@ import {
   ProductItem,
   ProductVariantItem,
 } from '@/lib/api/catalog';
-import { useI18n } from '@/lib/i18n';
+import { translateRegionalTradition, useI18n } from '@/lib/i18n';
 import { useCart } from '@/lib/cart/CartContext';
 import { PublicShell } from '@/components/layout/PublicShell';
 import { Card } from '@/components/ui/Card';
@@ -40,6 +40,7 @@ import { EmptyStateCard, ErrorStateCard, LoadingSkeletonGrid } from '@/component
 export default function ProductDetailPage() {
   const params = useParams<{ id: string }>();
   const { t, locale } = useI18n();
+  const pd = t.marketplaceDiscovery.productDetail;
   const { addToCart, toggleWishlist, isWishlisted, openDrawer } = useCart();
 
   const [product, setProduct] = useState<ProductItem | null>(null);
@@ -206,7 +207,7 @@ export default function ProductDetailPage() {
                       {locale === 'te' ? 'హ్యాండ్లూమ్ ధృవీకరించబడింది' : 'Verified Handloom'}
                     </Badge>
                   ) : product.regional_tradition ? (
-                    <Badge variant="gold">{product.regional_tradition}</Badge>
+                    <Badge variant="gold">{translateRegionalTradition(product.regional_tradition, locale)}</Badge>
                   ) : null}
                   {product.occasion && <Badge variant="terracotta">{product.occasion}</Badge>}
                   {product.ready_to_wear && <Badge variant="success">{t.boutiquePage.readyToWear}</Badge>}
@@ -306,7 +307,7 @@ export default function ProductDetailPage() {
                               {variant.size} • {variant.color_name}
                             </span>
                             <span className={`text-xs ${active ? 'text-tejstitch-goldLight' : 'text-stone-500'}`}>
-                              ({variant.stock_quantity} left)
+                              ({variant.stock_quantity} {pd.unitsLeft})
                             </span>
                           </button>
                         );
@@ -344,30 +345,62 @@ export default function ProductDetailPage() {
                   </Button>
                 </div>
 
-                {product.supports_custom_stitch && (
-                  <Link
-                    href={`/studios?tab=blouse&fabric=${encodeURIComponent(product.fabric || product.name)}`}
-                    className="block"
-                  >
-                    <Button
-                      variant="secondary"
-                      className="w-full justify-center bg-[#FAF5EC] border-tejstitch-gold/50 text-tejstitch-wine"
+                {(product.category_slug === 'sarees' || product.category_slug === 'half-sarees') ? (
+                  <Card className="p-4 sm:p-5 bg-[#FAF5EC] border-tejstitch-gold/50 space-y-3">
+                    <div className="space-y-1">
+                      <p className="text-sm font-bold text-tejstitch-wine flex items-center gap-1.5">
+                        <Scissors className="w-4 h-4 shrink-0" />
+                        {pd.matchingBlouseTitle}
+                      </p>
+                      <p className="text-xs text-stone-700 leading-relaxed">{pd.matchingBlouseBody}</p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Link
+                        href={`/studios?tab=blouse&fabric=${encodeURIComponent(product.fabric || product.name)}`}
+                      >
+                        <Button variant="primary" size="sm">
+                          <Scissors className="w-4 h-4" />
+                          {pd.exploreBlouseStudio}
+                        </Button>
+                      </Link>
+                      <Link href="/tailors?service=alterations">
+                        <Button variant="outline" size="sm">
+                          {pd.sareeFallPicoBtn}
+                        </Button>
+                      </Link>
+                    </div>
+                  </Card>
+                ) : (
+                  product.supports_custom_stitch && (
+                    <Link
+                      href={`/studios?tab=${
+                        product.category_slug === 'saree-blouse' ? 'blouse' : 'outfit'
+                      }&fabric=${encodeURIComponent(product.fabric || product.name)}`}
+                      className="block"
                     >
-                      <Scissors className="w-4 h-4" />
-                      {locale === 'te'
-                        ? 'ఈ ఫ్యాబ్రిక్‌తో కస్టమ్ బ్లౌజ్ / డ్రెస్ కుట్టించండి'
-                        : 'Customize & Stitch This Fabric with a Verified Tailor'}
-                    </Button>
-                  </Link>
+                      <Button
+                        variant="secondary"
+                        className="w-full justify-center bg-[#FAF5EC] border-tejstitch-gold/50 text-tejstitch-wine"
+                      >
+                        <Scissors className="w-4 h-4" />
+                        {pd.customizeGarmentBtn}
+                      </Button>
+                    </Link>
+                  )
                 )}
 
                 {/* Real Seller & Local Delivery Information */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <Card className="p-4 bg-[#FAF5EC] border-tejstitch-gold/40 space-y-1.5 text-xs text-stone-700">
-                    <p className="font-bold text-tejstitch-wine flex items-center gap-1.5">
-                      <Store className="w-4 h-4" />
-                      {locale === 'te' ? 'విక్రేత బొటిక్ వివరాలు' : 'Boutique Seller'}
-                    </p>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-bold text-tejstitch-wine flex items-center gap-1.5">
+                        <Store className="w-4 h-4" />
+                        {pd.sellerProfileTitle}
+                      </p>
+                      {(boutique?.verification_status === 'verified' || product.boutique_verified) && (
+                        <Badge variant="deepgreen">{pd.verifiedSellerBadge}</Badge>
+                      )}
+                    </div>
                     <p className="font-semibold text-tejstitch-charcoal">
                       {locale === 'te' && boutique?.business_name_te
                         ? boutique.business_name_te
@@ -383,12 +416,15 @@ export default function ProductDetailPage() {
                         <Clock className="w-3 h-3" /> {boutique.opening_hours}
                       </p>
                     )}
-                    <div className="pt-1">
+                    <div className="pt-1 flex flex-wrap gap-3">
                       <Link
                         href={`/boutique?boutique=${encodeURIComponent(product.boutique)}`}
                         className="font-bold text-tejstitch-burgundy underline"
                       >
-                        {locale === 'te' ? 'ఈ బొటిక్ అన్ని వస్త్రాలు' : 'View All Boutique Items'}
+                        {pd.visitStoreBtn}
+                      </Link>
+                      <Link href="/boutiques" className="font-semibold text-stone-600 underline">
+                        {locale === 'te' ? 'అన్ని బొటిక్‌లు' : 'All Boutiques'}
                       </Link>
                     </div>
                   </Card>
@@ -396,12 +432,11 @@ export default function ProductDetailPage() {
                   <Card className="p-4 bg-white border-tejstitch-beige space-y-1.5 text-xs text-stone-700">
                     <p className="font-bold text-tejstitch-wine flex items-center gap-1.5">
                       <Truck className="w-4 h-4" />
-                      {locale === 'te' ? 'డెలివరీ & హ్యాండ్లూమ్ సమాచారం' : 'Delivery & Provenance'}
+                      {pd.deliveryTitle}
                     </p>
-                    <p>
-                      {locale === 'te'
-                        ? '₹999 పైబడిన ఆర్డర్లకు ఉచిత స్థానిక డెలివరీ (లేదా ₹40 డెలివరీ ఫీజు).'
-                        : 'Free local delivery on orders ₹999+ (₹40 standard delivery under ₹999).'}
+                    <p>{pd.freeDeliveryNote}</p>
+                    <p className="text-stone-600">
+                      {pd.localCityDelivery} <strong>{boutique?.city || product.city}</strong> • {pd.dispatchTimeline}
                     </p>
                     <p className="inline-flex items-start gap-1 text-stone-600">
                       <Info className="w-3.5 h-3.5 text-tejstitch-gold shrink-0 mt-0.5" />

@@ -40,6 +40,10 @@ function ExploreTailorsContent() {
     try {
       const [tlrs, cats] = await Promise.all([
         fetchTailors({
+          city: city.trim() || undefined,
+          service: serviceSlug || undefined,
+          min_rating: minRating || undefined,
+          max_price: maxPrice || undefined,
           availability: availability || undefined,
           search: search.trim() || undefined,
         }),
@@ -52,32 +56,13 @@ function ExploreTailorsContent() {
     } finally {
       setLoading(false);
     }
-  }, [availability, search, t.network.backendUnavailable]);
+  }, [city, serviceSlug, minRating, maxPrice, availability, search, t.network.backendUnavailable]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
 
-  const filteredTailors = useMemo(() => {
-    return tailors.filter((tlr) => {
-      if (city.trim()) {
-        const hay = `${tlr.city} ${tlr.service_area}`.toLowerCase();
-        if (!hay.includes(city.trim().toLowerCase())) return false;
-      }
-      if (serviceSlug) {
-        const selectedCat = categories.find((c) => c.slug === serviceSlug);
-        const matchesService = tlr.services.some(
-          (s) =>
-            s.category === selectedCat?.id ||
-            s.category_name.toLowerCase().includes(serviceSlug.replace('-', ' '))
-        );
-        if (!matchesService) return false;
-      }
-      if (minRating && Number(tlr.rating_avg) < Number(minRating)) return false;
-      if (maxPrice && Number(tlr.starting_price_inr) > Number(maxPrice)) return false;
-      return true;
-    });
-  }, [tailors, city, serviceSlug, categories, minRating, maxPrice]);
+  const filteredTailors = useMemo(() => tailors, [tailors]);
 
   const clearAll = () => {
     setSearch('');
