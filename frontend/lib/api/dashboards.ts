@@ -425,6 +425,7 @@ export async function createStitchingOrder(payload: {
   delivery_address?: string;
   city: string;
   scheduled_pickup_slot?: string;
+  estimated_due_date?: string;
   customer_instructions?: string;
   reference_image_urls?: string[];
   items: Array<{

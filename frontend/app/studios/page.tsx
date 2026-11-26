@@ -3,7 +3,7 @@
 import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Layers, Palette, Scissors, Sparkles } from 'lucide-react';
-import { fetchTailors, TailorItem } from '@/lib/api/catalog';
+import { CatalogFacets, fetchCatalogFacets, fetchTailors, TailorItem } from '@/lib/api/catalog';
 import {
   AddressItem,
   fetchAddresses,
@@ -35,6 +35,7 @@ function StudiosContent() {
 
   const [activeTab, setActiveTab] = useState<StudioTab>(initialTab);
   const [tailors, setTailors] = useState<TailorItem[]>([]);
+  const [facets, setFacets] = useState<CatalogFacets | null>(null);
   const [measurements, setMeasurements] = useState<MeasurementProfileItem[]>([]);
   const [addresses, setAddresses] = useState<AddressItem[]>([]);
 
@@ -53,6 +54,9 @@ function StudiosContent() {
     fetchTailors()
       .then(setTailors)
       .catch(() => setTailors([]));
+    fetchCatalogFacets()
+      .then(setFacets)
+      .catch(() => setFacets(null));
   }, []);
 
   useEffect(() => {
@@ -152,6 +156,8 @@ function StudiosContent() {
           tailors={tailors}
           preselectedTailorId={preselectedTailor}
           preselectedFabric={preselectedFabric}
+          sellerFabrics={facets?.fabrics || []}
+          sellerColors={facets?.colors || []}
           measurements={measurements}
           addresses={addresses}
           onReloadUserContext={loadUserContext}

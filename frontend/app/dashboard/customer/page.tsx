@@ -59,11 +59,13 @@ import { EmptyStateCard, ErrorStateCard, LoadingSkeletonGrid } from '@/component
 
 const GARMENT_TEMPLATES: Record<string, Array<{ key: string; en: string; te: string }>> = {
   Blouse: [
-    { key: 'bust', en: 'Bust / Chest', te: 'ఛాతీ చుట్టుకొలత' },
+    { key: 'bust', en: 'Bust', te: 'ఛాతీ (బస్ట్)' },
     { key: 'waist', en: 'Waist', te: 'నడుము' },
-    { key: 'shoulder', en: 'Shoulder Width', te: 'భుజం వెడల్పు' },
-    { key: 'sleeve_length', en: 'Sleeve Length', te: 'చేతుల పొడవు' },
-    { key: 'garment_length', en: 'Blouse Length', te: 'బ్లౌజ్ పొడవు' },
+    { key: 'shoulder', en: 'Shoulder', te: 'భుజం' },
+    { key: 'blouse_length', en: 'Blouse length', te: 'బ్లౌజ్ పొడవు' },
+    { key: 'sleeve_length', en: 'Sleeve length', te: 'చేతుల పొడవు' },
+    { key: 'armhole', en: 'Armhole', te: 'ఆర్మ్‌హోల్ (చంక)' },
+    { key: 'neck_depth', en: 'Neck depth', te: 'నెక్ లోతు' },
   ],
   Kurti: [
     { key: 'bust', en: 'Bust / Chest', te: 'ఛాతీ' },
@@ -632,12 +634,17 @@ function CustomerDashboardInner() {
                             Object.keys(ord.items[0].customization_spec).length > 0 && (
                               <div className="flex flex-wrap gap-1.5 mt-2">
                                 {Object.entries(ord.items[0].customization_spec)
-                                  .filter(([k, val]) => k !== 'studio' && k !== 'inline_measurements' && val)
-                                  .map(([k, val]) => (
-                                    <Badge key={k} variant="gold">
-                                      {k.replace(/_/g, ' ')}: {String(val)}
-                                    </Badge>
-                                  ))}
+                                  .filter(([k, val]) => k !== 'studio' && k !== 'inline_measurements' && k !== 'color_hex' && val)
+                                  .map(([k, val]) => {
+                                    const label =
+                                      t.blouseStudio.specLabels[k as keyof typeof t.blouseStudio.specLabels] ||
+                                      k.replace(/_/g, ' ');
+                                    return (
+                                      <Badge key={k} variant="gold">
+                                        {label}: {String(val)}
+                                      </Badge>
+                                    );
+                                  })}
                               </div>
                             )}
                         </div>

@@ -9,6 +9,7 @@ import {
 import { store } from '@/lib/store';
 import { aiEngine } from '@/lib/ai-engine';
 import { Product, SavedOutfit } from '@/lib/types';
+import { validateUploadImageFile } from '@/lib/studio/validation';
 
 interface MixAndMatchCanvasProps {
   initialTopProduct?: Product;
@@ -166,11 +167,20 @@ export const MixAndMatchCanvas: React.FC<MixAndMatchCanvasProps> = ({
 
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const url = URL.createObjectURL(file);
-      setUploadedPhotoUrl(url);
-      setModeOption('my_look');
+    if (!file) return;
+    const check = validateUploadImageFile(file);
+    if (!check.ok) {
+      setToastMsg(
+        check.reason === 'type'
+          ? 'Please select a JPEG, PNG, or WEBP image.'
+          : 'Image must be 5 MB or smaller.'
+      );
+      setTimeout(() => setToastMsg(null), 3000);
+      return;
     }
+    const url = URL.createObjectURL(file);
+    setUploadedPhotoUrl(url);
+    setModeOption('my_look');
   };
 
   const handleDeletePhoto = () => {

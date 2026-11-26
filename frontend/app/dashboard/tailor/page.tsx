@@ -369,12 +369,17 @@ function TailorDashboardInner() {
                           Object.keys(ord.items[0].customization_spec).length > 0 && (
                             <div className="flex flex-wrap gap-1.5 mt-2">
                               {Object.entries(ord.items[0].customization_spec)
-                                .filter(([k, val]) => k !== 'studio' && k !== 'inline_measurements' && val)
-                                .map(([k, val]) => (
-                                  <Badge key={k} variant="gold">
-                                    {k.replace(/_/g, ' ')}: {String(val)}
-                                  </Badge>
-                                ))}
+                                .filter(([k, val]) => k !== 'studio' && k !== 'inline_measurements' && k !== 'color_hex' && val)
+                                .map(([k, val]) => {
+                                  const label =
+                                    t.blouseStudio.specLabels[k as keyof typeof t.blouseStudio.specLabels] ||
+                                    k.replace(/_/g, ' ');
+                                  return (
+                                    <Badge key={k} variant="gold">
+                                      {label}: {String(val)}
+                                    </Badge>
+                                  );
+                                })}
                             </div>
                           )}
                       </div>
