@@ -23,7 +23,7 @@ export function CartDrawerV2() {
     stockIssues,
   } = useCart();
   const { user } = useAuth();
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
 
   if (!isDrawerOpen) return null;
 
@@ -32,25 +32,25 @@ export function CartDrawerV2() {
       className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex justify-end"
       role="dialog"
       aria-modal="true"
-      aria-label="Shopping Bag"
+      aria-label={t.cartDrawer.ariaBag}
     >
       <div className="w-full max-w-md bg-tejstitch-cream h-full flex flex-col shadow-2xl border-l border-tejstitch-beige">
         <div className="px-5 py-4 bg-white border-b border-tejstitch-beige flex items-center justify-between">
           <div>
             <div className="flex items-center gap-2 text-tejstitch-wine font-editorial text-xl font-bold">
               <ShoppingBag className="w-5 h-5" />
-              <span>{locale === 'te' ? 'మీ షాపింగ్ బ్యాగ్' : 'Your Shopping Bag'}</span>
+              <span>{t.cartDrawer.title}</span>
             </div>
             {syncedWithServer && (
               <p className="text-[11px] text-emerald-700 font-semibold flex items-center gap-1 mt-0.5">
-                <CheckCircle2 className="w-3 h-3" /> Synced with Django account
+                <CheckCircle2 className="w-3 h-3" /> {t.cartDrawer.savedToAccount}
               </p>
             )}
           </div>
           <button
             type="button"
             onClick={closeDrawer}
-            aria-label="Close bag"
+            aria-label={t.cartDrawer.ariaClose}
             className="h-10 w-10 rounded-full bg-tejstitch-beige/60 hover:bg-tejstitch-beige flex items-center justify-center text-tejstitch-charcoal"
           >
             <X className="w-5 h-5" />
@@ -61,7 +61,7 @@ export function CartDrawerV2() {
           {stockIssues.length > 0 && (
             <div className="rounded-xl bg-red-50 border border-red-200 p-3 text-xs text-red-800 space-y-1">
               <p className="font-bold flex items-center gap-1">
-                <AlertCircle className="w-4 h-4 shrink-0" /> Stock Notice
+                <AlertCircle className="w-4 h-4 shrink-0" /> {t.cartDrawer.stockNotice}
               </p>
               {stockIssues.map((s) => (
                 <p key={s.cart_item_id}>
@@ -75,10 +75,10 @@ export function CartDrawerV2() {
             <div className="text-center py-16 space-y-4">
               <ShoppingBag className="w-12 h-12 text-tejstitch-rose mx-auto" />
               <p className="font-editorial text-xl font-bold text-tejstitch-charcoal">
-                {locale === 'te' ? 'మీ బ్యాగ్ ఖాళీగా ఉంది' : 'Your bag is empty'}
+                {t.cartDrawer.emptyBag}
               </p>
               <Link href="/boutique" onClick={closeDrawer}>
-                <Button variant="primary">{locale === 'te' ? 'బొటిక్ చూడండి' : 'Browse Boutique'}</Button>
+                <Button variant="primary">{t.cartDrawer.browseBoutique}</Button>
               </Link>
             </div>
           ) : (
@@ -108,7 +108,7 @@ export function CartDrawerV2() {
                     <div className="flex items-center gap-2 mt-2">
                       <button
                         type="button"
-                        aria-label="Decrease quantity"
+                        aria-label={t.cartDrawer.decreaseQty}
                         onClick={() => updateQuantity(item.key, item.quantity - 1)}
                         className="h-8 w-8 rounded-lg border border-tejstitch-beige flex items-center justify-center hover:bg-tejstitch-cream"
                       >
@@ -117,7 +117,7 @@ export function CartDrawerV2() {
                       <span className="text-sm font-bold px-2">{item.quantity}</span>
                       <button
                         type="button"
-                        aria-label="Increase quantity"
+                        aria-label={t.cartDrawer.increaseQty}
                         onClick={() => updateQuantity(item.key, item.quantity + 1)}
                         className="h-8 w-8 rounded-lg border border-tejstitch-beige flex items-center justify-center hover:bg-tejstitch-cream"
                       >
@@ -125,7 +125,7 @@ export function CartDrawerV2() {
                       </button>
                       <button
                         type="button"
-                        aria-label="Remove item"
+                        aria-label={t.cartDrawer.removeItem}
                         onClick={() => removeFromCart(item.key)}
                         className="ml-auto text-stone-400 hover:text-red-700 p-1.5"
                       >
@@ -143,27 +143,21 @@ export function CartDrawerV2() {
           <div className="p-5 bg-white border-t border-tejstitch-beige space-y-3">
             <div className="space-y-1 text-sm">
               <div className="flex justify-between text-stone-600">
-                <span>{locale === 'te' ? 'వస్తువుల మొత్తం' : 'Subtotal'}</span>
+                <span>{t.cartDrawer.subtotal}</span>
                 <span>₹{subtotal.toFixed(2)}</span>
               </div>
               <div className="flex justify-between text-stone-600">
-                <span>{locale === 'te' ? 'డెలివరీ ఛార్జీ' : 'Delivery'}</span>
-                <span>{deliveryFee === 0 ? 'FREE' : `₹${deliveryFee.toFixed(2)}`}</span>
+                <span>{t.cartDrawer.delivery}</span>
+                <span>{deliveryFee === 0 ? t.common.free : `₹${deliveryFee.toFixed(2)}`}</span>
               </div>
               <div className="flex justify-between text-base font-bold pt-1 border-t border-tejstitch-beige">
-                <span>{locale === 'te' ? 'చెల్లించాల్సిన మొత్తం' : 'Total Payable'}</span>
+                <span>{t.cartDrawer.totalPayable}</span>
                 <span className="text-tejstitch-wine text-xl">₹{total.toFixed(2)}</span>
               </div>
             </div>
             <Link href={user ? '/checkout' : '/login'} onClick={closeDrawer}>
               <Button className="w-full" variant="primary" disabled={stockIssues.length > 0}>
-                {user
-                  ? locale === 'te'
-                    ? 'చెకౌట్‌కు వెళ్లండి'
-                    : 'Proceed to Checkout'
-                  : locale === 'te'
-                    ? 'చెకౌట్ కోసం లాగిన్ అవ్వండి'
-                    : 'Sign In to Checkout'}
+                {user ? t.cartDrawer.proceedCheckout : t.cartDrawer.signInCheckout}
               </Button>
             </Link>
           </div>

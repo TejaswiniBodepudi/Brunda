@@ -2,12 +2,14 @@
 
 import React from 'react';
 import { AlertCircle, RefreshCw, Inbox } from 'lucide-react';
+import { useI18n } from '@/lib/i18n';
 import { Button } from './Button';
 import { Card } from './Card';
 
 export function LoadingSkeletonGrid({ count = 3 }: { count?: number }) {
+  const { t } = useI18n();
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6" aria-busy="true" aria-label="Loading">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6" aria-busy="true" aria-label={t.common.loading}>
       {Array.from({ length: count }).map((_, idx) => (
         <Card key={idx} className="overflow-hidden p-0">
           <div className="h-52 bg-tejstitch-beige/70 animate-pulse" />
@@ -26,13 +28,14 @@ export function ErrorStateCard({
   title,
   message,
   onRetry,
-  retryLabel = 'Retry',
+  retryLabel,
 }: {
   title: string;
   message: string;
   onRetry?: () => void;
   retryLabel?: string;
 }) {
+  const { t } = useI18n();
   return (
     <Card className="p-8 text-center space-y-4 border-tejstitch-rose bg-white">
       <div className="mx-auto h-12 w-12 rounded-full bg-red-50 text-red-700 flex items-center justify-center">
@@ -45,7 +48,7 @@ export function ErrorStateCard({
       {onRetry && (
         <Button variant="outline" onClick={onRetry}>
           <RefreshCw className="w-4 h-4" />
-          {retryLabel}
+          {retryLabel || t.network.retry}
         </Button>
       )}
     </Card>

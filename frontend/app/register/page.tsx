@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
@@ -16,17 +16,15 @@ import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { LanguageToggle } from '@/components/ui/LanguageToggle';
 
-const registerSchema = z.object({
-  full_name: z.string().min(2, 'Please enter your full name'),
-  phone: z.string().regex(/^\+?[0-9]{10,15}$/, 'Enter a valid 10 to 15 digit phone number'),
-  email: z.string().email('Invalid email').optional().or(z.literal('')),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
-  role: z.enum(['customer', 'tailor', 'boutique', 'delivery_agent']),
-  city: z.string().min(2, 'Enter your city'),
-  business_name: z.string().optional(),
-});
-
-type RegisterFormValues = z.infer<typeof registerSchema>;
+type RegisterFormValues = {
+  full_name: string;
+  phone: string;
+  email?: string;
+  password: string;
+  role: 'customer' | 'tailor' | 'boutique' | 'delivery_agent';
+  city: string;
+  business_name?: string;
+};
 
 function RegisterFormContent() {
   const router = useRouter();
@@ -34,6 +32,20 @@ function RegisterFormContent() {
   const { register: registerAccount } = useAuth();
   const { t, locale } = useI18n();
   const [serverError, setServerError] = useState<string | null>(null);
+
+  const registerSchema = useMemo(
+    () =>
+      z.object({
+        full_name: z.string().min(2, t.validation.enterFullName),
+        phone: z.string().regex(/^\+?[0-9]{10,15}$/, t.validation.validPhone),
+        email: z.string().email(t.validation.invalidEmail).optional().or(z.literal('')),
+        password: z.string().min(8, t.validation.passwordMin8),
+        role: z.enum(['customer', 'tailor', 'boutique', 'delivery_agent']),
+        city: z.string().min(2, t.validation.enterCity),
+        business_name: z.string().optional(),
+      }),
+    [t]
+  );
 
   const queryRole = searchParams.get('role');
   const initialRole: RegisterFormValues['role'] =
@@ -74,7 +86,7 @@ function RegisterFormContent() {
       if (err instanceof ApiError) {
         setServerError(err.message);
       } else {
-        setServerError('Unable to reach server. Please check your connection and try again.');
+        setServerError(t.validation.unableToConnect);
       }
     }
   };
@@ -126,7 +138,7 @@ function RegisterFormContent() {
 
             <Input
               label={t.auth.fullNameLabel}
-              placeholder="Sita Devi"
+              placeholder={locale === 'te' ? 'సీతా దేవి' : 'Sita Devi'}
               error={errors.full_name?.message}
               {...register('full_name')}
             />
@@ -145,14 +157,14 @@ function RegisterFormContent() {
             />
             <Input
               label={t.auth.cityLabel}
-              placeholder="Guntur"
+              placeholder={locale === 'te' ? 'గుంటూరు' : 'Guntur'}
               error={errors.city?.message}
               {...register('city')}
             />
             {(selectedRole === 'tailor' || selectedRole === 'boutique') && (
               <Input
                 label={t.auth.businessNameLabel}
-                placeholder="Lakshmi Ladies Tailors"
+                placeholder={locale === 'te' ? 'లక్ష్మి లేడీస్ టైలర్స్' : 'Lakshmi Ladies Tailors'}
                 error={errors.business_name?.message}
                 {...register('business_name')}
               />
@@ -183,8 +195,9 @@ function RegisterFormContent() {
 }
 
 export default function RegisterPage() {
+  const { t } = useI18n();
   return (
-    <Suspense fallback={<div className="min-h-screen bg-tejstitch-cream flex items-center justify-center">Loading...</div>}>
+    <Suspense fallback={<div className="min-h-screen bg-tejstitch-cream flex items-center justify-center">{t.common.loading}</div>}>
       <RegisterFormContent />
     </Suspense>
   );

@@ -46,8 +46,8 @@ export default function AboutPage() {
           </div>
           <div className="lg:col-span-5 h-80 rounded-3xl overflow-hidden border-2 border-white shadow-fashion-lg bg-tejstitch-beige">
             <SafeImage
-              src="https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=900&q=80"
-              alt="Indian silk textile craftsmanship"
+              src="/images/indian/cat-tailoring-craft.jpg"
+              alt="Indian silk embroidery hoop and traditional tailoring craftsmanship"
               priority
               className="w-full h-full"
             />

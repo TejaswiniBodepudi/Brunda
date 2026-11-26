@@ -77,21 +77,34 @@ export default function ContactPage() {
               <div className="flex items-start gap-3">
                 <MapPin className="w-5 h-5 text-tejstitch-wine shrink-0 mt-0.5" />
                 <div>
-                  <h2 className="font-bold text-sm text-tejstitch-charcoal">Guntur Hub</h2>
-                  <p className="text-sm text-stone-600">Brodipet & Arundalpet, Guntur, Andhra Pradesh 522002</p>
+                  <h2 className="font-bold text-sm text-tejstitch-charcoal">
+                    {locale === 'te' ? 'గుంటూరు కేంద్రం' : 'Guntur Hub'}
+                  </h2>
+                  <p className="text-sm text-stone-600">
+                    {locale === 'te'
+                      ? 'బ్రోడిపేట & అరండల్‌పేట, గుంటూరు, ఆంధ్రప్రదేశ్ 522002'
+                      : 'Brodipet & Arundalpet, Guntur, Andhra Pradesh 522002'}
+                  </p>
                 </div>
               </div>
               <div className="flex items-start gap-3">
                 <Phone className="w-5 h-5 text-tejstitch-wine shrink-0 mt-0.5" />
                 <div>
-                  <h2 className="font-bold text-sm text-tejstitch-charcoal">Helpline (Telugu & English)</h2>
-                  <p className="text-sm text-stone-600">+91 863-000-0000 • Mon–Sat, 9:00 AM – 7:00 PM</p>
+                  <h2 className="font-bold text-sm text-tejstitch-charcoal">
+                    {locale === 'te' ? 'సహాయ కేంద్రం (తెలుగు & ఇంగ్లీష్)' : 'Helpline (Telugu & English)'}
+                  </h2>
+                  <p className="text-sm text-stone-600">
+                    +91 863-000-0000 •{' '}
+                    {locale === 'te' ? 'సోమ–శని, ఉదయం 9 నుండి రాత్రి 7 వరకు' : 'Mon–Sat, 9:00 AM – 7:00 PM'}
+                  </p>
                 </div>
               </div>
               <div className="flex items-start gap-3">
                 <Mail className="w-5 h-5 text-tejstitch-wine shrink-0 mt-0.5" />
                 <div>
-                  <h2 className="font-bold text-sm text-tejstitch-charcoal">Email</h2>
+                  <h2 className="font-bold text-sm text-tejstitch-charcoal">
+                    {locale === 'te' ? 'ఇమెయిల్' : 'Email'}
+                  </h2>
                   <p className="text-sm text-stone-600">support@tejstitch.in</p>
                 </div>
               </div>
@@ -122,7 +135,7 @@ export default function ContactPage() {
                 <span>
                   {locale === 'te'
                     ? 'మీ సపోర్ట్ అభ్యర్థన నమోదు చేయబడింది!'
-                    : 'Your support ticket has been saved in Django!'}
+                    : 'Your support request has been submitted!'}
                 </span>
               </div>
             )}
@@ -143,16 +156,16 @@ export default function ContactPage() {
                   {...register('category')}
                   className="w-full min-h-[48px] rounded-xl border border-tejstitch-beige bg-white px-4 text-sm focus:border-tejstitch-wine focus:outline-none"
                 >
-                  <option value="general">General Question</option>
-                  <option value="order_help">Order / Alteration Help</option>
-                  <option value="measurement_assistance">Home Measurement Assistance</option>
-                  <option value="tailor_onboarding">Tailor / SHG Onboarding</option>
+                  <option value="general">{locale === 'te' ? 'సాధారణ ప్రశ్న' : 'General Question'}</option>
+                  <option value="order_help">{locale === 'te' ? 'ఆర్డర్ / ఆల్టరేషన్ సహాయం' : 'Order / Alteration Help'}</option>
+                  <option value="measurement_assistance">{locale === 'te' ? 'ఇంటి వద్ద కొలతల సహాయం' : 'Home Measurement Assistance'}</option>
+                  <option value="tailor_onboarding">{locale === 'te' ? 'టైలర్ లేదా SHG నమోదు' : 'Tailor & SHG Onboarding'}</option>
                 </select>
               </div>
 
               <Input
                 label={locale === 'te' ? 'శీర్షిక' : 'Subject'}
-                placeholder="Need help with blouse measurements"
+                placeholder={locale === 'te' ? 'బ్లౌజ్ కొలతల సహాయం కావాలి' : 'Need help with blouse measurements'}
                 error={errors.subject?.message}
                 {...register('subject')}
               />
@@ -166,7 +179,7 @@ export default function ContactPage() {
                   rows={4}
                   {...register('description')}
                   className="w-full rounded-xl border border-tejstitch-beige bg-white p-3.5 text-sm focus:border-tejstitch-wine focus:outline-none"
-                  placeholder="Write your question here..."
+                  placeholder={locale === 'te' ? 'మీ ప్రశ్నను ఇక్కడ రాయండి...' : 'Write your question here...'}
                 />
                 {errors.description && <p className="text-sm text-red-700">{errors.description.message}</p>}
               </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
 
 interface SafeImageProps {
@@ -10,10 +10,14 @@ interface SafeImageProps {
   priority?: boolean;
 }
 
-const FALLBACK_SRC = '/images/fashion-fallback.svg';
+const FALLBACK_SRC = '/images/indian/cat-tailoring-craft.jpg';
 
 export function SafeImage({ src, alt, className, priority = false }: SafeImageProps) {
   const [imgSrc, setImgSrc] = useState(src || FALLBACK_SRC);
+
+  useEffect(() => {
+    setImgSrc(src || FALLBACK_SRC);
+  }, [src]);
 
   return (
     <img

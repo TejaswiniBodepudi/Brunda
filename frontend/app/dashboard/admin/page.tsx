@@ -12,7 +12,7 @@ import {
   ShieldCheck,
   Users,
 } from 'lucide-react';
-import { useI18n } from '@/lib/i18n';
+import { translateOrderStatus, useI18n } from '@/lib/i18n';
 import {
   assignOrderDelivery,
   createAdminCategory,
@@ -98,11 +98,11 @@ function AdminDashboardInner() {
       setDeliveryLogs(dLogs);
       if (health) setHealthIntegrations(health);
     } catch {
-      setError('Could not load Admin HQ data.');
+      setError(locale === 'te' ? 'అడ్మిన్ డ్యాష్‌బోర్డ్ వివరాలు లోడ్ కాలేదు.' : 'Could not load Admin HQ data.');
     } finally {
       setLoading(false);
     }
-  }, [userRoleFilter, userSearch]);
+  }, [userRoleFilter, userSearch, locale]);
 
   useEffect(() => {
     loadAll();
@@ -122,7 +122,8 @@ function AdminDashboardInner() {
     decision: 'verified' | 'rejected' | 'suspended'
   ) => {
     await reviewAdminVerification({ entity_type, entity_id, decision });
-    showNotice(`Partner status set to ${decision}.`);
+    const decLabel = translateOrderStatus(decision, locale);
+    showNotice(locale === 'te' ? `భాగస్వామి స్థితి "${decLabel}" కు మార్చబడింది.` : `Partner status set to ${decLabel}.`);
     await loadAll();
   };
 
@@ -138,7 +139,7 @@ function AdminDashboardInner() {
     setCatName('');
     setCatNameTe('');
     setCatSlug('');
-    showNotice('Service category added.');
+    showNotice(locale === 'te' ? 'సేవా వర్గం జోడించబడింది.' : 'Service category added.');
     await loadAll();
   };
 
@@ -159,7 +160,7 @@ function AdminDashboardInner() {
   return (
     <DashboardShell
       title={locale === 'te' ? 'అడ్మిన్ కంట్రోల్ సెంటర్' : 'TEJSTITCH Admin HQ'}
-      subtitle="Platform Operations, Verifications & Analytics"
+      subtitle={locale === 'te' ? 'కార్యకలాపాలు, ధృవీకరణలు & విశ్లేషణ' : 'Platform Operations, Verifications & Analytics'}
       navItems={navItems}
       activeTab={activeTab}
       onSelectTab={setActiveTab}
@@ -174,32 +175,32 @@ function AdminDashboardInner() {
       {loading ? (
         <LoadingSkeletonGrid count={4} />
       ) : error ? (
-        <ErrorStateCard title="Admin HQ Error" message={error} onRetry={loadAll} retryLabel={t.network.retry} />
+        <ErrorStateCard title={t.common.errorTitle} message={error} onRetry={loadAll} retryLabel={t.network.retry} />
       ) : (
         <>
           {activeTab === 'overview' && (
             <div className="space-y-6">
               <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
                 <Card className="p-4 bg-white">
-                  <span className="text-xs text-stone-500">Customers</span>
+                  <span className="text-xs text-stone-500">{locale === 'te' ? 'కస్టమర్లు' : 'Customers'}</span>
                   <p className="text-2xl font-bold text-tejstitch-wine">{overview?.total_customers ?? 0}</p>
                 </Card>
                 <Card className="p-4 bg-white">
-                  <span className="text-xs text-stone-500">Tailors / Boutiques</span>
+                  <span className="text-xs text-stone-500">{locale === 'te' ? 'టైలర్లు / బొటిక్‌లు' : 'Tailors / Boutiques'}</span>
                   <p className="text-2xl font-bold text-tejstitch-charcoal">
                     {overview?.total_tailors ?? 0} / {overview?.total_boutiques ?? 0}
                   </p>
                 </Card>
                 <Card className="p-4 bg-white">
-                  <span className="text-xs text-stone-500">Delivery Agents</span>
+                  <span className="text-xs text-stone-500">{locale === 'te' ? 'డెలివరీ భాగస్వాములు' : 'Delivery Agents'}</span>
                   <p className="text-2xl font-bold text-tejstitch-charcoal">{overview?.total_delivery_agents ?? 0}</p>
                 </Card>
                 <Card className="p-4 bg-white border-2 border-amber-200">
-                  <span className="text-xs text-stone-500">Pending Verifications</span>
+                  <span className="text-xs text-stone-500">{locale === 'te' ? 'పెండింగ్ ధృవీకరణలు' : 'Pending Verifications'}</span>
                   <p className="text-2xl font-bold text-amber-700">{overview?.pending_verifications ?? 0}</p>
                 </Card>
                 <Card className="p-4 bg-white">
-                  <span className="text-xs text-stone-500">Active / Completed Orders</span>
+                  <span className="text-xs text-stone-500">{locale === 'te' ? 'సక్రియ / పూర్తయిన ఆర్డర్లు' : 'Active / Completed Orders'}</span>
                   <p className="text-2xl font-bold text-emerald-700">
                     {overview?.active_orders ?? 0} / {overview?.completed_orders ?? 0}
                   </p>
@@ -208,17 +209,24 @@ function AdminDashboardInner() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <Card className="p-6 bg-tejstitch-wine text-white border-none">
-                  <span className="text-xs uppercase text-tejstitch-rose font-semibold">Completed GMV (Real DB Sum)</span>
+                  <span className="text-xs uppercase text-tejstitch-rose font-semibold">
+                    {locale === 'te' ? 'పూర్తయిన ఆర్డర్ల మొత్తం విలువ (GMV)' : 'Completed Sales Volume (GMV)'}
+                  </span>
                   <p className="font-editorial text-3xl font-bold mt-1">₹{overview?.platform_gmv_inr ?? '0.00'}</p>
                   <p className="text-sm text-tejstitch-cream/90 mt-2">
-                    Platform Commission Earned: <strong>₹{overview?.platform_commission_inr ?? '0.00'}</strong>
+                    {locale === 'te' ? 'ప్లాట్‌ఫారమ్ కమిషన్ ఆదాయం' : 'Platform Commission Earned'}:{' '}
+                    <strong>₹{overview?.platform_commission_inr ?? '0.00'}</strong>
                   </p>
                 </Card>
 
                 <Card className="p-6 bg-white space-y-3">
-                  <h3 className="font-editorial text-xl font-bold text-tejstitch-wine">Recent Audit Events</h3>
+                  <h3 className="font-editorial text-xl font-bold text-tejstitch-wine">
+                    {locale === 'te' ? 'ఇటీవలి ఆడిట్ వివరాలు' : 'Recent Audit Events'}
+                  </h3>
                   {(overview?.recent_audits || []).length === 0 ? (
-                    <p className="text-sm text-stone-500">No security or verification audit events recorded yet.</p>
+                    <p className="text-sm text-stone-500">
+                      {locale === 'te' ? 'ఇంకా భద్రతా లేదా ధృవీకరణ ఆడిట్ సంఘటనలు నమోదు కాలేదు.' : 'No security or verification audit events recorded yet.'}
+                    </p>
                   ) : (
                     <div className="space-y-2 max-h-40 overflow-y-auto text-xs">
                       {(overview?.recent_audits || []).map((a) => (
@@ -226,7 +234,7 @@ function AdminDashboardInner() {
                           <span>
                             <strong>{a.action}</strong> ({a.resource_type})
                           </span>
-                          <span className="text-stone-500">{a.actor__full_name || 'System'}</span>
+                          <span className="text-stone-500">{a.actor__full_name || (locale === 'te' ? 'సిస్టమ్' : 'System')}</span>
                         </div>
                       ))}
                     </div>
@@ -238,11 +246,13 @@ function AdminDashboardInner() {
                 <Card className="p-6 bg-white space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="font-editorial text-xl font-bold text-tejstitch-wine">
-                      External Integrations & Readiness
+                      {locale === 'te' ? 'బాహ్య సేవలు & సిస్టమ్ సిద్ధత' : 'External Services & Readiness'}
                     </h3>
                     <Badge variant={healthIntegrations.database.connected ? 'success' : 'neutral'}>
-                      DB: {healthIntegrations.database.engine} (
-                      {healthIntegrations.database.connected ? 'connected' : 'offline'})
+                      {locale === 'te' ? 'డేటాబేస్' : 'Database'}:{' '}
+                      {healthIntegrations.database.connected
+                        ? locale === 'te' ? 'కనెక్ట్ అయింది' : 'Connected'
+                        : locale === 'te' ? 'ఆఫ్‌లైన్' : 'Offline'}
                     </Badge>
                   </div>
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
@@ -255,7 +265,7 @@ function AdminDashboardInner() {
                           {key.replace(/_configured$/, '').replace(/_/g, ' ')}
                         </span>
                         <Badge variant={configured ? 'success' : 'neutral'}>
-                          {configured ? 'Configured' : 'Unconfigured'}
+                          {configured ? (locale === 'te' ? 'సిద్ధం' : 'Configured') : (locale === 'te' ? 'అమర్చలేదు' : 'Unconfigured')}
                         </Badge>
                       </div>
                     ))}
@@ -264,7 +274,7 @@ function AdminDashboardInner() {
                   {deliveryLogs.length > 0 && (
                     <div className="pt-2 space-y-2">
                       <h4 className="text-xs font-bold uppercase text-stone-500">
-                        Recent External Notification Logs ({deliveryLogs.length})
+                        {locale === 'te' ? 'ఇటీవలి నోటిఫికేషన్ లాగ్‌లు' : 'Recent Notification Logs'} ({deliveryLogs.length})
                       </h4>
                       <div className="space-y-1.5 max-h-36 overflow-y-auto text-xs">
                         {deliveryLogs.slice(0, 8).map((dl) => (
@@ -273,10 +283,10 @@ function AdminDashboardInner() {
                             className="flex flex-wrap items-center justify-between gap-2 border-b border-tejstitch-beige/60 pb-1.5"
                           >
                             <span>
-                              <strong>{dl.channel}</strong> • {dl.event_type} → {dl.recipient_masked || 'user'}
+                              <strong>{dl.channel}</strong> • {dl.event_type} → {dl.recipient_masked || (locale === 'te' ? 'వినియోగదారు' : 'user')}
                             </span>
                             <Badge variant={dl.status === 'delivered' || dl.status === 'sent' ? 'success' : 'neutral'}>
-                              {dl.status}
+                              {translateOrderStatus(dl.status, locale)}
                             </Badge>
                           </div>
                         ))}
@@ -294,16 +304,16 @@ function AdminDashboardInner() {
               <div className="space-y-3">
                 <h2 className="font-editorial text-2xl font-bold text-tejstitch-wine flex items-center gap-2">
                   <ShieldCheck className="w-6 h-6" />
-                  Partner & SHG Verifications
+                  {locale === 'te' ? 'భాగస్వామి & స్వయం సహాయక సంఘ ధృవీకరణలు' : 'Partner & SHG Verifications'}
                 </h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {verifications.map((item) => (
                     <Card key={`${item.entity_type}_${item.id}`} className="p-4 bg-white flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <div className="flex items-center gap-2">
-                          <Badge variant="beige">{item.entity_type}</Badge>
+                          <Badge variant="beige">{translateOrderStatus(item.entity_type, locale)}</Badge>
                           <Badge variant={item.verification_status === 'verified' ? 'success' : 'neutral'}>
-                            {item.verification_status}
+                            {translateOrderStatus(item.verification_status, locale)}
                           </Badge>
                         </div>
                         <p className="font-bold text-sm mt-1">{item.name}</p>
@@ -314,7 +324,7 @@ function AdminDashboardInner() {
                       <div className="flex gap-2">
                         {item.verification_status !== 'verified' && (
                           <Button size="sm" onClick={() => handleReviewVerification(item.entity_type, item.id, 'verified')}>
-                            Approve
+                            {locale === 'te' ? 'ఆమోదించండి' : 'Approve'}
                           </Button>
                         )}
                         {item.verification_status !== 'rejected' && (
@@ -323,7 +333,7 @@ function AdminDashboardInner() {
                             variant="outline"
                             onClick={() => handleReviewVerification(item.entity_type, item.id, 'rejected')}
                           >
-                            Reject
+                            {locale === 'te' ? 'తిరస్కరించండి' : 'Reject'}
                           </Button>
                         )}
                       </div>
@@ -334,14 +344,16 @@ function AdminDashboardInner() {
 
               {/* Users Directory */}
               <div className="space-y-4">
-                <h2 className="font-editorial text-2xl font-bold text-tejstitch-wine">All Users</h2>
+                <h2 className="font-editorial text-2xl font-bold text-tejstitch-wine">
+                  {locale === 'te' ? 'వినియోగదారులందరూ' : 'All Users'}
+                </h2>
                 <div className="flex flex-wrap gap-3">
                   <div className="relative flex-1 min-w-[220px]">
                     <Search className="w-4 h-4 text-stone-400 absolute left-3 top-3.5" />
                     <input
                       value={userSearch}
                       onChange={(e) => setUserSearch(e.target.value)}
-                      placeholder="Search name, phone, city..."
+                      placeholder={locale === 'te' ? 'పేరు, ఫోన్, నగరం వెతకండి...' : 'Search name, phone, city...'}
                       className="w-full min-h-[44px] pl-9 pr-3 rounded-xl border border-tejstitch-beige bg-white text-sm"
                     />
                   </div>
@@ -350,12 +362,12 @@ function AdminDashboardInner() {
                     onChange={(e) => setUserRoleFilter(e.target.value)}
                     className="min-h-[44px] px-3 rounded-xl border border-tejstitch-beige bg-white text-sm"
                   >
-                    <option value="">All Roles</option>
-                    <option value="customer">Customer</option>
-                    <option value="tailor">Tailor</option>
-                    <option value="boutique">Boutique</option>
-                    <option value="delivery_agent">Delivery</option>
-                    <option value="admin">Admin</option>
+                    <option value="">{locale === 'te' ? 'అన్ని పాత్రలు' : 'All Roles'}</option>
+                    <option value="customer">{locale === 'te' ? 'కస్టమర్' : 'Customer'}</option>
+                    <option value="tailor">{locale === 'te' ? 'టైలర్' : 'Tailor'}</option>
+                    <option value="boutique">{locale === 'te' ? 'బొటిక్' : 'Boutique'}</option>
+                    <option value="delivery_agent">{locale === 'te' ? 'డెలివరీ' : 'Delivery'}</option>
+                    <option value="admin">{locale === 'te' ? 'అడ్మిన్' : 'Admin'}</option>
                   </select>
                 </div>
 
@@ -364,7 +376,7 @@ function AdminDashboardInner() {
                     <Card key={u.id} className="p-4 bg-white flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <p className="font-bold text-sm">
-                          {u.full_name} <span className="text-xs font-normal text-stone-500">({u.role})</span>
+                          {u.full_name} <span className="text-xs font-normal text-stone-500">({translateOrderStatus(u.role, locale)})</span>
                         </p>
                         <p className="text-xs text-stone-500">
                           {u.phone} • {u.city}
@@ -372,7 +384,7 @@ function AdminDashboardInner() {
                       </div>
                       <div className="flex items-center gap-2">
                         <Badge variant={u.is_active ? 'success' : 'neutral'}>
-                          {u.is_active ? 'Active' : 'Suspended'}
+                          {u.is_active ? (locale === 'te' ? 'సక్రియం' : 'Active') : (locale === 'te' ? 'సస్పెండ్ చేయబడింది' : 'Suspended')}
                         </Badge>
                         {u.role !== 'admin' && (
                           <Button
@@ -380,7 +392,9 @@ function AdminDashboardInner() {
                             variant="outline"
                             onClick={() => setConfirmToggleUser(u)}
                           >
-                            {u.is_active ? 'Suspend' : 'Reactivate'}
+                            {u.is_active
+                              ? locale === 'te' ? 'సస్పెండ్ చేయండి' : 'Suspend'
+                              : locale === 'te' ? 'పునరుద్ధరించండి' : 'Reactivate'}
                           </Button>
                         )}
                       </div>
@@ -394,18 +408,20 @@ function AdminDashboardInner() {
           {activeTab === 'orders' && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="font-editorial text-2xl font-bold text-tejstitch-wine">Platform Order Monitor</h2>
+                <h2 className="font-editorial text-2xl font-bold text-tejstitch-wine">
+                  {locale === 'te' ? 'ప్లాట్‌ఫారమ్ ఆర్డర్ల పర్యవేక్షణ' : 'Platform Order Monitor'}
+                </h2>
                 <select
                   value={orderStatusFilter}
                   onChange={(e) => setOrderStatusFilter(e.target.value)}
                   className="min-h-[42px] px-3 rounded-xl border border-tejstitch-beige bg-white text-sm"
                 >
-                  <option value="">All Statuses</option>
-                  <option value="requested">Requested</option>
-                  <option value="quotation_sent">Quotation Sent</option>
-                  <option value="stitching_in_progress">Stitching In Progress</option>
-                  <option value="ready_for_pickup">Ready for Pickup</option>
-                  <option value="delivered">Delivered</option>
+                  <option value="">{locale === 'te' ? 'అన్ని స్థితులు' : 'All Statuses'}</option>
+                  <option value="requested">{translateOrderStatus('requested', locale)}</option>
+                  <option value="quotation_sent">{translateOrderStatus('quotation_sent', locale)}</option>
+                  <option value="stitching_in_progress">{translateOrderStatus('stitching_in_progress', locale)}</option>
+                  <option value="ready_for_pickup">{translateOrderStatus('ready_for_pickup', locale)}</option>
+                  <option value="delivered">{translateOrderStatus('delivered', locale)}</option>
                 </select>
               </div>
 
@@ -414,9 +430,10 @@ function AdminDashboardInner() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <span className="font-bold text-tejstitch-wine">{ord.order_number}</span>{' '}
-                      <Badge variant="wine">{ord.status.replace(/_/g, ' ')}</Badge>
+                      <Badge variant="wine">{translateOrderStatus(ord.status, locale)}</Badge>
                       <p className="text-xs text-stone-600 mt-1">
-                        Customer: {ord.customer_name} • Tailor/Boutique: {ord.tailor_name || ord.boutique_name || '—'}
+                        {locale === 'te' ? 'కస్టమర్' : 'Customer'}: {ord.customer_name} • {locale === 'te' ? 'టైలర్ / బొటిక్' : 'Tailor/Boutique'}:{' '}
+                        {ord.tailor_name || ord.boutique_name || '—'}
                       </p>
                     </div>
                     <span className="font-bold text-tejstitch-charcoal">₹{ord.total_inr}</span>
@@ -429,7 +446,7 @@ function AdminDashboardInner() {
                         onChange={(e) => setSelectedAgentByOrder((p) => ({ ...p, [ord.id]: e.target.value }))}
                         className="min-h-[40px] px-3 rounded-xl border border-tejstitch-beige text-xs"
                       >
-                        <option value="">Assign Delivery Agent...</option>
+                        <option value="">{locale === 'te' ? 'డెలివరీ భాగస్వామిని కేటాయించండి...' : 'Assign Delivery Agent...'}</option>
                         {deliveryAgents.map((ag) => (
                           <option key={ag.id} value={ag.id}>
                             {ag.name} ({ag.city})
@@ -442,11 +459,15 @@ function AdminDashboardInner() {
                         disabled={!selectedAgentByOrder[ord.id]}
                         onClick={async () => {
                           await assignOrderDelivery(ord.id, selectedAgentByOrder[ord.id]);
-                          showNotice(`Delivery assigned for ${ord.order_number}`);
+                          showNotice(
+                            locale === 'te'
+                              ? `${ord.order_number} ఆర్డర్‌కు డెలివరీ కేటాయించబడింది.`
+                              : `Delivery assigned for ${ord.order_number}`
+                          );
                           await loadAll();
                         }}
                       >
-                        Assign Delivery
+                        {locale === 'te' ? 'డెలివరీ కేటాయించండి' : 'Assign Delivery'}
                       </Button>
                     </div>
                   )}
@@ -454,9 +475,13 @@ function AdminDashboardInner() {
               ))}
 
               <div className="pt-6 space-y-3">
-                <h3 className="font-editorial text-xl font-bold text-tejstitch-wine">Refund Requests ({refunds.length})</h3>
+                <h3 className="font-editorial text-xl font-bold text-tejstitch-wine">
+                  {locale === 'te' ? 'రీఫండ్ అభ్యర్థనలు' : 'Refund Requests'} ({refunds.length})
+                </h3>
                 {refunds.length === 0 ? (
-                  <Card className="p-4 bg-white text-sm text-stone-500">No refund requests recorded.</Card>
+                  <Card className="p-4 bg-white text-sm text-stone-500">
+                    {locale === 'te' ? 'ఇంకా రీఫండ్ అభ్యర్థనలు లేవు.' : 'No refund requests recorded.'}
+                  </Card>
                 ) : (
                   refunds.map((rf) => (
                     <Card key={rf.id} className="p-4 bg-white flex flex-wrap items-center justify-between gap-3">
@@ -465,7 +490,8 @@ function AdminDashboardInner() {
                           {rf.order_number} • ₹{rf.amount_inr}
                         </p>
                         <p className="text-xs text-stone-600">
-                          Reason: {rf.reason} • Status: <strong>{rf.status}</strong>
+                          {locale === 'te' ? 'కారణం' : 'Reason'}: {rf.reason} • {locale === 'te' ? 'స్థితి' : 'Status'}:{' '}
+                          <strong>{translateOrderStatus(rf.status, locale)}</strong>
                         </p>
                       </div>
                       {rf.status === 'requested' && (
@@ -474,22 +500,30 @@ function AdminDashboardInner() {
                             size="sm"
                             onClick={async () => {
                               await processAdminRefund(rf.id, 'approve');
-                              showNotice(`Refund processed for ${rf.order_number}`);
+                              showNotice(
+                                locale === 'te'
+                                  ? `${rf.order_number} రీఫండ్ ప్రాసెస్ చేయబడింది.`
+                                  : `Refund processed for ${rf.order_number}`
+                              );
                               await loadAll();
                             }}
                           >
-                            Approve & Process
+                            {locale === 'te' ? 'ఆమోదించి ప్రాసెస్ చేయండి' : 'Approve & Process'}
                           </Button>
                           <Button
                             size="sm"
                             variant="outline"
                             onClick={async () => {
                               await processAdminRefund(rf.id, 'reject');
-                              showNotice(`Refund declined for ${rf.order_number}`);
+                              showNotice(
+                                locale === 'te'
+                                  ? `${rf.order_number} రీఫండ్ తిరస్కరించబడింది.`
+                                  : `Refund declined for ${rf.order_number}`
+                              );
                               await loadAll();
                             }}
                           >
-                            Reject
+                            {locale === 'te' ? 'తిరస్కరించండి' : 'Reject'}
                           </Button>
                         </div>
                       )}
@@ -503,21 +537,23 @@ function AdminDashboardInner() {
           {activeTab === 'categories' && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               <Card className="lg:col-span-5 p-6 bg-white space-y-4">
-                <h2 className="font-editorial text-xl font-bold text-tejstitch-wine">Add Service Category</h2>
+                <h2 className="font-editorial text-xl font-bold text-tejstitch-wine">
+                  {locale === 'te' ? 'సేవా వర్గాన్ని జోడించండి' : 'Add Service Category'}
+                </h2>
                 <form onSubmit={handleCreateCategory} className="space-y-3">
-                  <Input label="Name (English)" value={catName} onChange={(e) => setCatName(e.target.value)} />
-                  <Input label="Name (Telugu)" value={catNameTe} onChange={(e) => setCatNameTe(e.target.value)} />
-                  <Input label="Slug" value={catSlug} onChange={(e) => setCatSlug(e.target.value)} placeholder="pattu-blouse" />
-                  <Input label="Base Starting Price (₹)" type="number" value={catPrice} onChange={(e) => setCatPrice(e.target.value)} />
-                  <Button type="submit" className="w-full">Add Category</Button>
+                  <Input label={locale === 'te' ? 'పేరు (ఇంగ్లీష్)' : 'Name (English)'} value={catName} onChange={(e) => setCatName(e.target.value)} />
+                  <Input label={locale === 'te' ? 'పేరు (తెలుగు)' : 'Name (Telugu)'} value={catNameTe} onChange={(e) => setCatNameTe(e.target.value)} />
+                  <Input label={locale === 'te' ? 'స్లగ్ (URL పేరు)' : 'Slug'} value={catSlug} onChange={(e) => setCatSlug(e.target.value)} placeholder="pattu-blouse" />
+                  <Input label={locale === 'te' ? 'ప్రారంభ ధర (₹)' : 'Base Starting Price (₹)'} type="number" value={catPrice} onChange={(e) => setCatPrice(e.target.value)} />
+                  <Button type="submit" className="w-full">{locale === 'te' ? 'వర్గాన్ని జోడించండి' : 'Add Category'}</Button>
                 </form>
               </Card>
               <div className="lg:col-span-7 space-y-3">
                 {categories.map((c) => (
                   <Card key={c.id} className="p-4 bg-white flex items-center justify-between">
                     <div>
-                      <p className="font-bold text-sm">{c.name}</p>
-                      <p className="text-xs text-stone-500">{c.name_te} • {c.slug}</p>
+                      <p className="font-bold text-sm">{locale === 'te' && c.name_te ? c.name_te : c.name}</p>
+                      <p className="text-xs text-stone-500">{locale === 'te' ? c.name : c.name_te} • {c.slug}</p>
                     </div>
                     <Badge variant="beige">₹{c.base_starting_price_inr}+</Badge>
                   </Card>
@@ -528,12 +564,18 @@ function AdminDashboardInner() {
 
           {activeTab === 'analytics' && (
             <div className="space-y-6">
-              <h2 className="font-editorial text-2xl font-bold text-tejstitch-wine">Real Backend Analytics</h2>
+              <h2 className="font-editorial text-2xl font-bold text-tejstitch-wine">
+                {locale === 'te' ? 'ప్లాట్‌ఫారమ్ విశ్లేషణలు' : 'Platform Analytics'}
+              </h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <Card className="p-6 bg-white space-y-4">
-                  <h3 className="font-bold text-base text-tejstitch-charcoal">Orders by Date</h3>
+                  <h3 className="font-bold text-base text-tejstitch-charcoal">
+                    {locale === 'te' ? 'తేదీల వారీగా ఆర్డర్లు' : 'Orders by Date'}
+                  </h3>
                   {(overview?.analytics.orders_by_day || []).length === 0 ? (
-                    <p className="text-sm text-stone-500">No order history recorded yet.</p>
+                    <p className="text-sm text-stone-500">
+                      {locale === 'te' ? 'ఇంకా ఆర్డర్ల చరిత్ర లేదు.' : 'No order history recorded yet.'}
+                    </p>
                   ) : (
                     <div className="space-y-2.5">
                       {overview?.analytics.orders_by_day.map((row) => (
@@ -541,7 +583,7 @@ function AdminDashboardInner() {
                           <div className="flex justify-between">
                             <span>{row.day}</span>
                             <span className="font-bold">
-                              {row.count} orders (₹{row.revenue_inr})
+                              {row.count} {locale === 'te' ? 'ఆర్డర్లు' : 'orders'} (₹{row.revenue_inr})
                             </span>
                           </div>
                           <div className="h-2.5 rounded-full bg-tejstitch-beige overflow-hidden">
@@ -557,14 +599,18 @@ function AdminDashboardInner() {
                 </Card>
 
                 <Card className="p-6 bg-white space-y-4">
-                  <h3 className="font-bold text-base text-tejstitch-charcoal">Orders by Status</h3>
+                  <h3 className="font-bold text-base text-tejstitch-charcoal">
+                    {locale === 'te' ? 'స్థితి వారీగా ఆర్డర్లు' : 'Orders by Status'}
+                  </h3>
                   {(overview?.analytics.orders_by_status || []).length === 0 ? (
-                    <p className="text-sm text-stone-500">No orders placed yet.</p>
+                    <p className="text-sm text-stone-500">
+                      {locale === 'te' ? 'ఇంకా ఆర్డర్లు లేవు.' : 'No orders placed yet.'}
+                    </p>
                   ) : (
                     <div className="space-y-2">
                       {overview?.analytics.orders_by_status.map((s) => (
                         <div key={s.status} className="flex items-center justify-between text-sm p-2 rounded-lg bg-tejstitch-cream">
-                          <span className="font-medium">{s.status.replace(/_/g, ' ')}</span>
+                          <span className="font-medium">{translateOrderStatus(s.status, locale)}</span>
                           <Badge variant="wine">{s.count}</Badge>
                         </div>
                       ))}
@@ -581,13 +627,21 @@ function AdminDashboardInner() {
 
       <ConfirmDialog
         open={Boolean(confirmToggleUser)}
-        title={confirmToggleUser?.is_active ? 'Suspend User Account?' : 'Reactivate User Account?'}
-        description={`Confirm account status change for ${confirmToggleUser?.full_name}.`}
+        title={
+          confirmToggleUser?.is_active
+            ? locale === 'te' ? 'వినియోగదారు ఖాతాను సస్పెండ్ చేయాలా?' : 'Suspend User Account?'
+            : locale === 'te' ? 'వినియోగదారు ఖాతాను పునరుద్ధరించాలా?' : 'Reactivate User Account?'
+        }
+        description={
+          locale === 'te'
+            ? `${confirmToggleUser?.full_name ?? ''} ఖాతా స్థితి మార్పును నిర్ధారించండి.`
+            : `Confirm account status change for ${confirmToggleUser?.full_name ?? ''}.`
+        }
         onConfirm={async () => {
           if (confirmToggleUser) {
             await toggleAdminUserActive(confirmToggleUser.id);
             setConfirmToggleUser(null);
-            showNotice('User account status updated.');
+            showNotice(locale === 'te' ? 'వినియోగదారు ఖాతా స్థితి నవీకరించబడింది.' : 'User account status updated.');
             await loadAll();
           }
         }}

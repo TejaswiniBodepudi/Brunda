@@ -13,7 +13,7 @@ import {
   Upload,
   User,
 } from 'lucide-react';
-import { useI18n } from '@/lib/i18n';
+import { translateOrderStatus, useI18n } from '@/lib/i18n';
 import {
   DeliveryAssignmentItem,
   estimateOrderRouteDistance,
@@ -67,11 +67,11 @@ function DeliveryDashboardInner() {
       setVehicleNumber(prof.vehicle_number);
       setDutyStatus(prof.duty_status);
     } catch {
-      setError('Could not load delivery assignments.');
+      setError(locale === 'te' ? 'డెలివరీ పనులు లోడ్ కాలేదు.' : 'Could not load delivery assignments.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [locale]);
 
   useEffect(() => {
     loadAll();
@@ -88,9 +88,13 @@ function DeliveryDashboardInner() {
     try {
       const url = await uploadImageFile(file, { visibility: 'private', category: 'delivery_proof' });
       setProofUrls((p) => ({ ...p, [deliveryId]: url }));
-      showNotice('Proof photo uploaded securely. Click Confirm Delivery to attach.');
+      showNotice(
+        locale === 'te'
+          ? 'రుజువు ఫోటో సురక్షితంగా అప్‌లోడ్ అయింది. జత చేయడానికి డెలివరీ నిర్ధారించండి నొక్కండి.'
+          : 'Proof photo uploaded securely. Click Confirm Delivery to attach.'
+      );
     } catch {
-      showNotice('Upload failed. Use JPEG/PNG/WEBP under 5 MB.');
+      showNotice(t.common.uploadFailed);
     }
   };
 
@@ -99,7 +103,8 @@ function DeliveryDashboardInner() {
       to_status: toStatus,
       proof_image_url: proofUrls[deliveryId] || undefined,
     });
-    showNotice(`Delivery updated to ${toStatus.replace(/_/g, ' ')}`);
+    const label = translateOrderStatus(toStatus, locale);
+    showNotice(locale === 'te' ? `డెలివరీ స్థితి "${label}" కు మార్చబడింది.` : `Delivery updated to ${label}.`);
     await loadAll();
   };
 
@@ -108,7 +113,11 @@ function DeliveryDashboardInner() {
       const est = await estimateOrderRouteDistance(orderId);
       setRouteEstimates((prev) => ({ ...prev, [deliveryId]: est }));
     } catch {
-      showNotice('Route directions could not be computed for this order.');
+      showNotice(
+        locale === 'te'
+          ? 'ఈ ఆర్డర్ కోసం దారి వివరాలు అందుబాటులో లేవు.'
+          : 'Route directions could not be computed for this order.'
+      );
     }
   };
 
@@ -119,7 +128,7 @@ function DeliveryDashboardInner() {
       vehicle_number: vehicleNumber,
       duty_status: dutyStatus,
     });
-    showNotice('Delivery profile & duty status updated.');
+    showNotice(locale === 'te' ? 'డెలివరీ ప్రొఫైల్ & డ్యూటీ స్థితి నవీకరించబడ్డాయి.' : 'Delivery profile & duty status updated.');
     await loadAll();
   };
 
@@ -128,20 +137,20 @@ function DeliveryDashboardInner() {
       case 'assigned':
       case 'pickup_scheduled':
         return [
-          { to: 'arrived_pickup', label: 'Arrived at Pickup' },
-          { to: 'picked_up', label: 'Confirm Pickup' },
+          { to: 'arrived_pickup', label: locale === 'te' ? 'పికప్ వద్దకు చేరాము' : 'Arrived at Pickup' },
+          { to: 'picked_up', label: locale === 'te' ? 'పికప్ నిర్ధారించండి' : 'Confirm Pickup' },
         ];
       case 'arrived_pickup':
-        return [{ to: 'picked_up', label: 'Confirm Pickup' }];
+        return [{ to: 'picked_up', label: locale === 'te' ? 'పికప్ నిర్ధారించండి' : 'Confirm Pickup' }];
       case 'picked_up':
-        return [{ to: 'out_for_delivery', label: 'Out for Delivery' }];
+        return [{ to: 'out_for_delivery', label: locale === 'te' ? 'డెలివరీకి బయలుదేరాము' : 'Out for Delivery' }];
       case 'out_for_delivery':
         return [
-          { to: 'arrived_destination', label: 'Arrived at Destination' },
-          { to: 'delivered', label: 'Confirm Delivery' },
+          { to: 'arrived_destination', label: locale === 'te' ? 'చిరునామా వద్దకు చేరాము' : 'Arrived at Destination' },
+          { to: 'delivered', label: locale === 'te' ? 'డెలివరీ నిర్ధారించండి' : 'Confirm Delivery' },
         ];
       case 'arrived_destination':
-        return [{ to: 'delivered', label: 'Confirm Delivery' }];
+        return [{ to: 'delivered', label: locale === 'te' ? 'డెలివరీ నిర్ధారించండి' : 'Confirm Delivery' }];
       default:
         return [];
     }
@@ -172,7 +181,7 @@ function DeliveryDashboardInner() {
       {loading ? (
         <LoadingSkeletonGrid count={2} />
       ) : error ? (
-        <ErrorStateCard title="Delivery Error" message={error} onRetry={loadAll} retryLabel={t.network.retry} />
+        <ErrorStateCard title={t.common.errorTitle} message={error} onRetry={loadAll} retryLabel={t.network.retry} />
       ) : (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-6">
@@ -218,7 +227,7 @@ function DeliveryDashboardInner() {
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-editorial text-xl font-bold text-tejstitch-wine">{d.order_number}</span>
-                          <Badge variant="wine">{d.status.replace(/_/g, ' ')}</Badge>
+                          <Badge variant="wine">{translateOrderStatus(d.status, locale)}</Badge>
                           {d.customer_name && (
                             <span className="text-xs font-semibold text-stone-600">• {d.customer_name}</span>
                           )}
@@ -282,13 +291,15 @@ function DeliveryDashboardInner() {
                           <div className="space-y-0.5">
                             <span className="font-bold text-tejstitch-wine">
                               {routeEstimates[d.id].mode === 'google_maps'
-                                ? 'Google Maps Route'
-                                : 'Map Directions Fallback'}
+                                ? locale === 'te' ? 'గూగుల్ మ్యాప్స్ దారి' : 'Google Maps Route'
+                                : locale === 'te' ? 'మ్యాప్ దారి లింక్' : 'Map Directions'}
                             </span>
                             <p className="text-stone-600">
                               {routeEstimates[d.id].distance_km !== null
-                                ? `${routeEstimates[d.id].distance_km} km • ~${routeEstimates[d.id].duration_minutes} mins`
-                                : 'Open full route directions below (Maps API key unconfigured).'}
+                                ? `${routeEstimates[d.id].distance_km} km • ~${routeEstimates[d.id].duration_minutes} ${locale === 'te' ? 'నిమిషాలు' : 'mins'}`
+                                : locale === 'te'
+                                  ? 'కింద ఉన్న మ్యాప్ దారి లింక్‌ను తెరవండి.'
+                                  : 'Open full route directions below.'}
                             </p>
                           </div>
                           <a
@@ -297,7 +308,7 @@ function DeliveryDashboardInner() {
                             rel="noreferrer"
                             className="inline-flex items-center gap-1 font-semibold text-tejstitch-wine underline"
                           >
-                            Open Directions <ExternalLink className="w-3 h-3" />
+                            {locale === 'te' ? 'దారి చూడండి' : 'Open Directions'} <ExternalLink className="w-3 h-3" />
                           </a>
                         </div>
                       )}
@@ -343,30 +354,32 @@ function DeliveryDashboardInner() {
               <p className="text-sm text-stone-600">
                 {locale === 'te'
                   ? 'మీకు కేటాయించిన పికప్ మరియు డెలివరీ చిరునామాలకు సురక్షిత Google Maps లింక్‌లు అందుబాటులో ఉంటాయి.'
-                  : 'Address details and safe external Google Maps search links are provided for your assigned pickups and deliveries. Live GPS route tracking is not claimed unless Maps API credentials are configured.'}
+                  : 'Address details and safe Google Maps direction links are provided for your assigned pickups and deliveries.'}
               </p>
             </Card>
           )}
 
           {activeTab === 'profile' && (
             <Card className="max-w-xl p-6 bg-white space-y-4">
-              <h2 className="font-editorial text-2xl font-bold text-tejstitch-wine">Delivery Partner Profile</h2>
+              <h2 className="font-editorial text-2xl font-bold text-tejstitch-wine">
+                {locale === 'te' ? 'డెలివరీ పార్టనర్ ప్రొఫైల్' : 'Delivery Partner Profile'}
+              </h2>
               <form onSubmit={handleSaveProfile} className="space-y-3">
-                <Input label="Vehicle Type" value={vehicleType} onChange={(e) => setVehicleType(e.target.value)} />
-                <Input label="Vehicle Number" value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value)} />
+                <Input label={locale === 'te' ? 'వాహనం రకం' : 'Vehicle Type'} value={vehicleType} onChange={(e) => setVehicleType(e.target.value)} />
+                <Input label={locale === 'te' ? 'వాహనం నంబర్' : 'Vehicle Number'} value={vehicleNumber} onChange={(e) => setVehicleNumber(e.target.value)} />
                 <div>
-                  <label className="block text-sm font-semibold mb-1">Duty Status</label>
+                  <label className="block text-sm font-semibold mb-1">{locale === 'te' ? 'డ్యూటీ స్థితి' : 'Duty Status'}</label>
                   <select
                     value={dutyStatus}
                     onChange={(e) => setDutyStatus(e.target.value as 'available' | 'on_delivery' | 'offline')}
                     className="w-full min-h-[44px] rounded-xl border border-tejstitch-beige px-3 text-sm"
                   >
-                    <option value="available">Available</option>
-                    <option value="on_delivery">On Delivery</option>
-                    <option value="offline">Offline</option>
+                    <option value="available">{locale === 'te' ? 'అందుబాటులో ఉన్నాను' : 'Available'}</option>
+                    <option value="on_delivery">{locale === 'te' ? 'డెలివరీలో ఉన్నాను' : 'On Delivery'}</option>
+                    <option value="offline">{locale === 'te' ? 'ఆఫ్‌లైన్' : 'Offline'}</option>
                   </select>
                 </div>
-                <Button type="submit">Update Profile</Button>
+                <Button type="submit">{locale === 'te' ? 'ప్రొఫైల్ అప్‌డేట్ చేయండి' : 'Update Profile'}</Button>
               </form>
             </Card>
           )}

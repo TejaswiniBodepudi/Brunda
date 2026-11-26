@@ -17,7 +17,7 @@ import {
   Upload,
   UserCheck,
 } from 'lucide-react';
-import { useI18n } from '@/lib/i18n';
+import { translateOrderStatus, useI18n } from '@/lib/i18n';
 import {
   createTailorService,
   deleteTailorService,
@@ -109,11 +109,11 @@ function TailorDashboardInner() {
       setProfMaxOrders(String(prof.max_active_orders));
       setProfAvail(prof.availability);
     } catch {
-      setError('Could not load Tailor Studio data.');
+      setError(locale === 'te' ? 'టైలర్ స్టూడియో వివరాలు లోడ్ కాలేదు.' : 'Could not load Tailor Studio data.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [locale]);
 
   useEffect(() => {
     loadAll();
@@ -145,7 +145,7 @@ function TailorDashboardInner() {
   const handleSendQuote = async (ord: OrderRecord) => {
     const amount = quoteAmounts[ord.id] || ord.subtotal_inr;
     if (!amount || Number(amount) <= 0) {
-      showNotice('Enter a valid quotation price in ₹.');
+      showNotice(locale === 'te' ? 'చెల్లుబాటు అయ్యే ధర ₹లో నమోదు చేయండి.' : 'Enter a valid quotation price in ₹.');
       return;
     }
     await sendTailorQuotation(ord.id, {
@@ -153,13 +153,14 @@ function TailorDashboardInner() {
       estimated_due_date: quoteDates[ord.id] || undefined,
       quotation_notes: quoteNotes[ord.id] || '',
     });
-    showNotice(`Quotation ₹${amount} sent to customer!`);
+    showNotice(locale === 'te' ? `₹${amount} కొటేషన్ కస్టమర్‌కు పంపబడింది.` : `Quotation ₹${amount} sent to customer.`);
     await loadAll();
   };
 
   const handleTransition = async (orderId: string, toStatus: string) => {
     await transitionOrderStatus(orderId, toStatus);
-    showNotice(`Order moved to ${toStatus.replace(/_/g, ' ')}`);
+    const label = translateOrderStatus(toStatus, locale);
+    showNotice(locale === 'te' ? `ఆర్డర్ స్థితి "${label}" కు మార్చబడింది.` : `Order moved to ${label}.`);
     await loadAll();
   };
 
@@ -176,7 +177,7 @@ function TailorDashboardInner() {
     });
     setSvcTitle('');
     setSvcTitleTe('');
-    showNotice('Service added to your tailoring menu.');
+    showNotice(locale === 'te' ? 'మీ టైలరింగ్ సేవల జాబితాలో సేవ జోడించబడింది.' : 'Service added to your tailoring menu.');
     await loadAll();
   };
 
@@ -199,10 +200,10 @@ function TailorDashboardInner() {
       const nextImages = [url, ...(profile.portfolio_images || [])];
       await updateTailorSelfProfile({ portfolio_items: nextItems, portfolio_images: nextImages });
       setPortDesc('');
-      showNotice('Portfolio photo uploaded!');
+      showNotice(locale === 'te' ? 'పోర్ట్‌ఫోలియో ఫోటో అప్‌లోడ్ అయింది.' : 'Portfolio photo uploaded.');
       await loadAll();
     } catch {
-      showNotice('Upload failed. Use JPEG, PNG, or WEBP under 5 MB.');
+      showNotice(t.common.uploadFailed);
     } finally {
       setUploadingPort(false);
     }
@@ -217,19 +218,19 @@ function TailorDashboardInner() {
       max_active_orders: Number(profMaxOrders) || 8,
       availability: profAvail,
     });
-    showNotice('Profile & availability updated.');
+    showNotice(locale === 'te' ? 'ప్రొఫైల్ & లభ్యత వివరాలు నవీకరించబడ్డాయి.' : 'Profile & availability updated.');
     await loadAll();
   };
 
   const navItems: DashboardNavItem[] = [
-    { key: 'new_orders', label: locale === 'te' ? 'కొత్త ఆర్డర్లు' : 'New Orders', subLabel: locale === 'te' ? 'New Orders' : 'కొత్త ఆర్డర్లు', icon: ClipboardList, badgeCount: newRequests.length },
-    { key: 'my_work', label: locale === 'te' ? 'నా పని' : 'My Work', subLabel: locale === 'te' ? 'My Work' : 'నా పని', icon: Scissors, badgeCount: activeWork.length },
-    { key: 'earnings', label: locale === 'te' ? 'నా ఆదాయం' : 'My Earnings', subLabel: locale === 'te' ? 'Earnings' : 'నా ఆదాయం', icon: IndianRupee },
-    { key: 'services', label: t.dashboards.servicesAndPricing, subLabel: locale === 'te' ? 'Services' : 'సేవలు', icon: Plus },
-    { key: 'portfolio', label: t.dashboards.portfolio, subLabel: locale === 'te' ? 'Portfolio' : 'ఫోటోలు', icon: ImageIcon },
-    { key: 'profile', label: locale === 'te' ? 'నా ప్రొఫైల్' : 'My Profile', subLabel: locale === 'te' ? 'Profile' : 'నా ప్రొఫైల్', icon: UserCheck },
+    { key: 'new_orders', label: t.tailorDashboard.newOrders, icon: ClipboardList, badgeCount: newRequests.length },
+    { key: 'my_work', label: t.tailorDashboard.myWork, icon: Scissors, badgeCount: activeWork.length },
+    { key: 'earnings', label: t.tailorDashboard.myEarnings, icon: IndianRupee },
+    { key: 'services', label: t.dashboards.servicesAndPricing, icon: Plus },
+    { key: 'portfolio', label: t.dashboards.portfolio, icon: ImageIcon },
+    { key: 'profile', label: t.tailorDashboard.myProfile, icon: UserCheck },
     { key: 'notifications', label: t.dashboards.notifications, icon: Bell },
-    { key: 'help', label: locale === 'te' ? 'సహాయం' : 'Need Help?', subLabel: locale === 'te' ? 'Help' : 'సహాయం', icon: HelpCircle },
+    { key: 'help', label: t.tailorDashboard.help, icon: HelpCircle },
   ];
 
   const getNextStitchingOptions = (status: string): Array<{ to: string; labelEn: string; labelTe: string }> => {
@@ -269,14 +270,14 @@ function TailorDashboardInner() {
         </div>
       )}
 
-      {/* 5 BIG EASY BILINGUAL ACTION BUTTONS AT TOP */}
+      {/* 5 BIG EASY ACTION BUTTONS AT TOP */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6">
         {[
-          { key: 'new_orders', te: 'కొత్త ఆర్డర్లు', en: 'New Orders', icon: ClipboardList },
-          { key: 'my_work', te: 'నా పని', en: 'My Work', icon: Scissors },
-          { key: 'earnings', te: 'నా ఆదాయం', en: 'My Earnings', icon: IndianRupee },
-          { key: 'profile', te: 'నా ప్రొఫైల్', en: 'My Profile', icon: UserCheck },
-          { key: 'help', te: 'సహాయం', en: 'Help', icon: HelpCircle },
+          { key: 'new_orders', label: t.tailorDashboard.newOrders, icon: ClipboardList },
+          { key: 'my_work', label: t.tailorDashboard.myWork, icon: Scissors },
+          { key: 'earnings', label: t.tailorDashboard.myEarnings, icon: IndianRupee },
+          { key: 'profile', label: t.tailorDashboard.myProfile, icon: UserCheck },
+          { key: 'help', label: t.tailorDashboard.help, icon: HelpCircle },
         ].map((tile) => {
           const Icon = tile.icon;
           const active = activeTab === tile.key;
@@ -285,19 +286,14 @@ function TailorDashboardInner() {
               key={tile.key}
               type="button"
               onClick={() => setActiveTab(tile.key)}
-              className={`min-h-[76px] p-3.5 rounded-2xl border-2 text-left flex items-center gap-3 transition-colors ${
+              className={`min-h-[68px] p-3.5 rounded-2xl border-2 text-left flex items-center gap-3 transition-colors ${
                 active
                   ? 'bg-tejstitch-wine text-white border-tejstitch-wine shadow-fashion'
                   : 'bg-white text-tejstitch-charcoal border-tejstitch-beige hover:border-tejstitch-rose'
               }`}
             >
-              <Icon className={`w-6 h-6 shrink-0 ${active ? 'text-tejstitch-rose' : 'text-tejstitch-wine'}`} />
-              <span className="min-w-0">
-                <span className="block font-bold text-sm truncate">{tile.te}</span>
-                <span className={`block text-[11px] truncate ${active ? 'text-tejstitch-cream' : 'text-stone-500'}`}>
-                  {tile.en}
-                </span>
-              </span>
+              <Icon className={`w-5 h-5 shrink-0 ${active ? 'text-tejstitch-rose' : 'text-tejstitch-wine'}`} />
+              <span className="font-bold text-sm truncate">{tile.label}</span>
             </button>
           );
         })}
@@ -306,7 +302,7 @@ function TailorDashboardInner() {
       {loading ? (
         <LoadingSkeletonGrid count={3} />
       ) : error ? (
-        <ErrorStateCard title="Tailor Studio Error" message={error} onRetry={loadAll} retryLabel={t.network.retry} />
+        <ErrorStateCard title={t.common.errorTitle} message={error} onRetry={loadAll} retryLabel={t.network.retry} />
       ) : (
         <>
           {/* SUMMARY METRICS STRIP */}
@@ -328,7 +324,9 @@ function TailorDashboardInner() {
               <div className="flex items-center gap-2 mt-1">
                 <Badge variant={overview?.verification_status === 'verified' ? 'success' : 'neutral'}>
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  {overview?.verification_status || 'pending'}
+                  {overview?.verification_status === 'verified'
+                    ? t.tailorDashboard.verifiedBadge
+                    : t.tailorDashboard.pendingReviewBadge}
                 </Badge>
                 <span className="text-sm font-bold inline-flex items-center gap-0.5">
                   <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
@@ -342,7 +340,7 @@ function TailorDashboardInner() {
           {activeTab === 'new_orders' && (
             <div className="space-y-4">
               <h2 className="font-editorial text-2xl font-bold text-tejstitch-wine">
-                కొత్త ఆర్డర్లు / New Orders & Quotations
+                {locale === 'te' ? 'కొత్త ఆర్డర్లు & కొటేషన్లు' : 'New Orders & Quotations'}
               </h2>
               {newRequests.length === 0 ? (
                 <EmptyStateCard
@@ -356,17 +354,29 @@ function TailorDashboardInner() {
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="font-editorial text-xl font-bold text-tejstitch-wine">{ord.order_number}</span>
-                          <Badge variant="wine">{ord.status.replace(/_/g, ' ')}</Badge>
+                          <Badge variant="wine">{translateOrderStatus(ord.status, locale)}</Badge>
                         </div>
                         <p className="text-sm font-semibold text-tejstitch-charcoal mt-1">
                           {ord.garment_type || ord.items[0]?.item_title} •{' '}
                           {locale === 'te' ? 'కస్టమర్' : 'Customer'}: {ord.customer_name}
                         </p>
                         {ord.customer_instructions && (
-                          <p className="text-sm text-stone-600 mt-1">
+                          <p className="text-sm text-stone-600 mt-1 whitespace-pre-line">
                             {locale === 'te' ? 'సూచనలు' : 'Instructions'}: {ord.customer_instructions}
                           </p>
                         )}
+                        {ord.items?.[0]?.customization_spec &&
+                          Object.keys(ord.items[0].customization_spec).length > 0 && (
+                            <div className="flex flex-wrap gap-1.5 mt-2">
+                              {Object.entries(ord.items[0].customization_spec)
+                                .filter(([k, val]) => k !== 'studio' && k !== 'inline_measurements' && val)
+                                .map(([k, val]) => (
+                                  <Badge key={k} variant="gold">
+                                    {k.replace(/_/g, ' ')}: {String(val)}
+                                  </Badge>
+                                ))}
+                            </div>
+                          )}
                       </div>
                       <p className="text-xl font-bold text-tejstitch-charcoal">
                         ₹{ord.quoted_amount_inr || ord.total_inr}
@@ -454,7 +464,9 @@ function TailorDashboardInner() {
           {/* MY WORK */}
           {activeTab === 'my_work' && (
             <div className="space-y-4">
-              <h2 className="font-editorial text-2xl font-bold text-tejstitch-wine">నా పని / Active Stitching Work</h2>
+              <h2 className="font-editorial text-2xl font-bold text-tejstitch-wine">
+                {locale === 'te' ? 'ప్రస్తుత కుట్టు పనులు' : 'Active Stitching Work'}
+              </h2>
               {activeWork.length === 0 ? (
                 <EmptyStateCard
                   title={locale === 'te' ? 'ప్రస్తుతం కుట్టు పనులు లేవు' : 'No active stitching work'}
@@ -469,10 +481,11 @@ function TailorDashboardInner() {
                         <div>
                           <div className="flex items-center gap-2">
                             <span className="font-editorial text-xl font-bold text-tejstitch-wine">{ord.order_number}</span>
-                            <Badge variant="wine">{ord.status.replace(/_/g, ' ')}</Badge>
+                            <Badge variant="wine">{translateOrderStatus(ord.status, locale)}</Badge>
                           </div>
                           <p className="text-sm text-stone-600 mt-1">
-                            {ord.garment_type || ord.items[0]?.item_title} • Customer: {ord.customer_name}
+                            {ord.garment_type || ord.items[0]?.item_title} •{' '}
+                            {locale === 'te' ? 'కస్టమర్' : 'Customer'}: {ord.customer_name}
                           </p>
                         </div>
                         <span className="text-lg font-bold text-tejstitch-charcoal">₹{ord.total_inr}</span>
@@ -497,38 +510,40 @@ function TailorDashboardInner() {
           {/* EARNINGS */}
           {activeTab === 'earnings' && (
             <div className="space-y-5">
-              <h2 className="font-editorial text-2xl font-bold text-tejstitch-wine">నా ఆదాయం / Earnings & Commissions</h2>
+              <h2 className="font-editorial text-2xl font-bold text-tejstitch-wine">
+                {locale === 'te' ? 'ఆదాయం & కమిషన్లు' : 'Earnings & Commissions'}
+              </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <Card className="p-5 bg-white">
-                  <span className="text-xs text-stone-500">Completed Gross Value</span>
+                  <span className="text-xs text-stone-500">{t.tailorDashboard.grossValue}</span>
                   <p className="text-2xl font-bold text-tejstitch-charcoal mt-1">₹{earnings?.total_completed_gross_inr ?? '0.00'}</p>
                 </Card>
                 <Card className="p-5 bg-white">
-                  <span className="text-xs text-stone-500">Platform Commission (10%)</span>
+                  <span className="text-xs text-stone-500">{t.tailorDashboard.platformCommission}</span>
                   <p className="text-2xl font-bold text-stone-700 mt-1">₹{earnings?.total_commission_inr ?? '0.00'}</p>
                 </Card>
                 <Card className="p-5 bg-white border-2 border-emerald-200">
-                  <span className="text-xs text-stone-500">Your Net Earnings</span>
+                  <span className="text-xs text-stone-500">{t.tailorDashboard.netEarnings}</span>
                   <p className="text-2xl font-bold text-emerald-700 mt-1">₹{earnings?.total_net_earnings_inr ?? '0.00'}</p>
                 </Card>
                 <Card className="p-5 bg-white">
-                  <span className="text-xs text-stone-500">Pending Payout</span>
+                  <span className="text-xs text-stone-500">{t.tailorDashboard.pendingPayout}</span>
                   <p className="text-2xl font-bold text-tejstitch-wine mt-1">₹{earnings?.pending_payments_inr ?? '0.00'}</p>
                 </Card>
               </div>
 
               <Card className="p-6 bg-white space-y-3">
-                <h3 className="font-bold text-base text-tejstitch-charcoal">Completed Order Ledger (Server Calculated)</h3>
+                <h3 className="font-bold text-base text-tejstitch-charcoal">{t.tailorDashboard.completedLedger}</h3>
                 {!earnings || earnings.transactions.length === 0 ? (
-                  <p className="text-sm text-stone-500">Completed orders and commission breakdowns will appear here.</p>
+                  <p className="text-sm text-stone-500">{t.tailorDashboard.completedLedgerEmpty}</p>
                 ) : (
                   <div className="space-y-2">
                     {earnings.transactions.map((tx) => (
                       <div key={tx.order_id} className="p-3 rounded-xl bg-tejstitch-cream flex flex-wrap items-center justify-between gap-2 text-sm">
                         <span className="font-bold text-tejstitch-wine">{tx.order_number}</span>
-                        <span>Gross: ₹{tx.gross_amount_inr}</span>
-                        <span>Fee: ₹{tx.platform_fee_inr}</span>
-                        <span className="font-bold text-emerald-700">Net: ₹{tx.partner_net_inr}</span>
+                        <span>{locale === 'te' ? 'మొత్తం' : 'Gross'}: ₹{tx.gross_amount_inr}</span>
+                        <span>{locale === 'te' ? 'రుసుము' : 'Fee'}: ₹{tx.platform_fee_inr}</span>
+                        <span className="font-bold text-emerald-700">{locale === 'te' ? 'నికర' : 'Net'}: ₹{tx.partner_net_inr}</span>
                       </div>
                     ))}
                   </div>
@@ -541,10 +556,10 @@ function TailorDashboardInner() {
           {activeTab === 'services' && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               <Card className="lg:col-span-5 p-6 bg-white space-y-4">
-                <h2 className="font-editorial text-xl font-bold text-tejstitch-wine">Add Stitching Service</h2>
+                <h2 className="font-editorial text-xl font-bold text-tejstitch-wine">{t.tailorDashboard.addServiceTitle}</h2>
                 <form onSubmit={handleAddService} className="space-y-3">
                   <div>
-                    <label className="block text-sm font-semibold mb-1">Category</label>
+                    <label className="block text-sm font-semibold mb-1">{locale === 'te' ? 'వర్గం' : 'Category'}</label>
                     <select
                       value={svcCat}
                       onChange={(e) => setSvcCat(e.target.value)}
@@ -552,38 +567,51 @@ function TailorDashboardInner() {
                     >
                       {categories.map((c) => (
                         <option key={c.id} value={c.id}>
-                          {c.name}
+                          {locale === 'te' && c.name_te ? c.name_te : c.name}
                         </option>
                       ))}
                     </select>
                   </div>
-                  <Input label="Service Title (English)" value={svcTitle} onChange={(e) => setSvcTitle(e.target.value)} placeholder="Lining Blouse Stitching" />
-                  <Input label="Service Title (Telugu)" value={svcTitleTe} onChange={(e) => setSvcTitleTe(e.target.value)} placeholder="లైనింగ్ బ్లౌజ్ కుట్టు" />
+                  <Input
+                    label={locale === 'te' ? 'సేవ పేరు (ఇంగ్లీష్‌లో)' : 'Service Title (English)'}
+                    value={svcTitle}
+                    onChange={(e) => setSvcTitle(e.target.value)}
+                    placeholder={locale === 'te' ? 'ఉదా: Lining Blouse Stitching' : 'Lining Blouse Stitching'}
+                  />
+                  <Input
+                    label={locale === 'te' ? 'సేవ పేరు (తెలుగులో)' : 'Service Title (Telugu)'}
+                    value={svcTitleTe}
+                    onChange={(e) => setSvcTitleTe(e.target.value)}
+                    placeholder="లైనింగ్ బ్లౌజ్ కుట్టు"
+                  />
                   <div className="grid grid-cols-2 gap-3">
-                    <Input label="Starting Price (₹)" type="number" value={svcPrice} onChange={(e) => setSvcPrice(e.target.value)} />
-                    <Input label="Est. Days" type="number" value={svcDays} onChange={(e) => setSvcDays(e.target.value)} />
+                    <Input label={locale === 'te' ? 'ప్రారంభ ధర (₹)' : 'Starting Price (₹)'} type="number" value={svcPrice} onChange={(e) => setSvcPrice(e.target.value)} />
+                    <Input label={locale === 'te' ? 'సుమారు రోజులు' : 'Est. Days'} type="number" value={svcDays} onChange={(e) => setSvcDays(e.target.value)} />
                   </div>
                   <Button type="submit" className="w-full">
                     <Plus className="w-4 h-4" />
-                    Add Service
+                    {locale === 'te' ? 'సేవను జోడించండి' : 'Add Service'}
                   </Button>
                 </form>
               </Card>
 
               <div className="lg:col-span-7 space-y-3">
-                <h2 className="font-editorial text-xl font-bold text-tejstitch-wine">Your Active Services</h2>
+                <h2 className="font-editorial text-xl font-bold text-tejstitch-wine">{t.tailorDashboard.activeServicesTitle}</h2>
                 {services.map((s) => (
                   <Card key={s.id} className="p-4 bg-white flex items-center justify-between gap-3">
                     <div>
                       <p className="text-xs font-semibold text-tejstitch-burgundy">{s.category_name}</p>
-                      <p className="font-bold text-base">{s.title}</p>
-                      <p className="text-xs text-stone-500">₹{s.price_inr} • {s.estimated_days} days</p>
+                      <p className="font-bold text-base">{locale === 'te' && s.title_te ? s.title_te : s.title}</p>
+                      <p className="text-xs text-stone-500">
+                        ₹{s.price_inr} • {s.estimated_days} {locale === 'te' ? 'రోజులు' : 'days'}
+                      </p>
                     </div>
                     <button
                       type="button"
+                      aria-label={t.common.delete}
                       onClick={async () => {
                         await deleteTailorService(s.id);
-                        showNotice('Service removed.');
+                        showNotice(locale === 'te' ? 'సేవ తొలగించబడింది.' : 'Service removed.');
                         await loadAll();
                       }}
                       className="p-2 text-stone-400 hover:text-red-700"
@@ -600,14 +628,19 @@ function TailorDashboardInner() {
           {activeTab === 'portfolio' && (
             <div className="space-y-6">
               <Card className="p-6 bg-white space-y-4">
-                <h2 className="font-editorial text-xl font-bold text-tejstitch-wine">Upload Garment Work Photo</h2>
+                <h2 className="font-editorial text-xl font-bold text-tejstitch-wine">{t.tailorDashboard.uploadWorkTitle}</h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <Input label="Category" value={portCategory} onChange={(e) => setPortCategory(e.target.value)} />
-                  <Input label="Short Description" value={portDesc} onChange={(e) => setPortDesc(e.target.value)} placeholder="Bridal maggam work blouse" />
+                  <Input label={locale === 'te' ? 'వర్గం' : 'Category'} value={portCategory} onChange={(e) => setPortCategory(e.target.value)} />
+                  <Input
+                    label={locale === 'te' ? 'చిన్న వివరణ' : 'Short Description'}
+                    value={portDesc}
+                    onChange={(e) => setPortDesc(e.target.value)}
+                    placeholder={locale === 'te' ? 'పెళ్లి మగ్గం వర్క్ బ్లౌజ్' : 'Bridal maggam work blouse'}
+                  />
                 </div>
                 <label className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-xl bg-tejstitch-wine text-white text-sm font-semibold cursor-pointer">
                   <Upload className="w-4 h-4" />
-                  <span>{uploadingPort ? 'Uploading...' : 'Select & Upload Photo'}</span>
+                  <span>{uploadingPort ? t.tailorDashboard.uploadingPhoto : t.tailorDashboard.selectUploadPhoto}</span>
                   <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handleUploadPortfolio} />
                 </label>
               </Card>
@@ -623,6 +656,7 @@ function TailorDashboardInner() {
                       </div>
                       <button
                         type="button"
+                        aria-label={t.common.delete}
                         onClick={async () => {
                           const next = (profile?.portfolio_items || []).filter((p) => p.id !== item.id);
                           await updateTailorSelfProfile({ portfolio_items: next });
@@ -643,32 +677,32 @@ function TailorDashboardInner() {
           {activeTab === 'profile' && (
             <Card className="max-w-2xl p-6 bg-white space-y-4">
               <div className="flex items-center justify-between">
-                <h2 className="font-editorial text-2xl font-bold text-tejstitch-wine">నా ప్రొఫైల్ / Profile & Availability</h2>
+                <h2 className="font-editorial text-2xl font-bold text-tejstitch-wine">{t.tailorDashboard.profileAvailability}</h2>
                 <Badge variant={profile?.verification_status === 'verified' ? 'success' : 'neutral'}>
-                  {profile?.verification_status === 'verified' ? 'Verified' : 'Unverified (Pending Admin Review)'}
+                  {profile?.verification_status === 'verified' ? t.tailorDashboard.verifiedBadge : t.tailorDashboard.pendingReviewBadge}
                 </Badge>
               </div>
-              {profile?.shg_name && <p className="text-sm font-semibold text-tejstitch-burgundy">SHG: {profile.shg_name}</p>}
+              {profile?.shg_name && <p className="text-sm font-semibold text-tejstitch-burgundy">{locale === 'te' ? 'స్వయం సహాయక సంఘం' : 'SHG'}: {profile.shg_name}</p>}
               <form onSubmit={handleSaveProfile} className="space-y-3">
-                <Input label="Tailoring Name" value={profName} onChange={(e) => setProfName(e.target.value)} />
-                <Input label="Service Area" value={profArea} onChange={(e) => setProfArea(e.target.value)} />
+                <Input label={locale === 'te' ? 'టైలరింగ్ పేరు' : 'Tailoring Name'} value={profName} onChange={(e) => setProfName(e.target.value)} />
+                <Input label={locale === 'te' ? 'సేవా ప్రాంతం' : 'Service Area'} value={profArea} onChange={(e) => setProfArea(e.target.value)} />
                 <div className="grid grid-cols-2 gap-3">
-                  <Input label="Working Hours" value={profHours} onChange={(e) => setProfHours(e.target.value)} />
-                  <Input label="Max Active Orders" type="number" value={profMaxOrders} onChange={(e) => setProfMaxOrders(e.target.value)} />
+                  <Input label={locale === 'te' ? 'పని సమయాలు' : 'Working Hours'} value={profHours} onChange={(e) => setProfHours(e.target.value)} />
+                  <Input label={locale === 'te' ? 'గరిష్ట యాక్టివ్ ఆర్డర్లు' : 'Max Active Orders'} type="number" value={profMaxOrders} onChange={(e) => setProfMaxOrders(e.target.value)} />
                 </div>
                 <div>
-                  <label className="block text-sm font-semibold mb-1">Availability Status</label>
+                  <label className="block text-sm font-semibold mb-1">{t.tailorDashboard.availabilityStatus}</label>
                   <select
                     value={profAvail}
                     onChange={(e) => setProfAvail(e.target.value as 'available' | 'busy' | 'offline')}
                     className="w-full min-h-[44px] rounded-xl border border-tejstitch-beige px-3 text-sm"
                   >
-                    <option value="available">Available (Taking Orders)</option>
-                    <option value="busy">Busy</option>
-                    <option value="offline">Not Taking Orders</option>
+                    <option value="available">{t.tailorDashboard.availOpen}</option>
+                    <option value="busy">{t.tailorDashboard.availBusy}</option>
+                    <option value="offline">{t.tailorDashboard.availOffline}</option>
                   </select>
                 </div>
-                <Button type="submit">Save Profile</Button>
+                <Button type="submit">{t.tailorDashboard.saveProfile}</Button>
               </form>
             </Card>
           )}
@@ -677,12 +711,10 @@ function TailorDashboardInner() {
 
           {activeTab === 'help' && (
             <Card className="max-w-xl p-6 bg-white space-y-4">
-              <h2 className="font-editorial text-2xl font-bold text-tejstitch-wine">సహాయం / Tailor Support (Guntur)</h2>
-              <p className="text-sm text-stone-700">
-                గుంటూరు టైలర్ సపోర్ట్ హెల్ప్‌లైన్: <strong>+91 863-000-0000</strong> (సోమ–శని, ఉదయం 9 నుండి రాత్రి 7 వరకు).
-              </p>
+              <h2 className="font-editorial text-2xl font-bold text-tejstitch-wine">{t.tailorDashboard.supportHeading}</h2>
+              <p className="text-sm text-stone-700">{t.tailorDashboard.supportBody}</p>
               <Link href="/contact">
-                <Button variant="outline">Open Support Desk</Button>
+                <Button variant="outline">{t.tailorDashboard.openSupportDesk}</Button>
               </Link>
             </Card>
           )}
@@ -691,8 +723,8 @@ function TailorDashboardInner() {
 
       <ConfirmDialog
         open={Boolean(confirmRejectOrder)}
-        title="Reject Stitching Request?"
-        description={`Are you sure you want to reject order ${confirmRejectOrder?.order_number}?`}
+        title={t.tailorDashboard.rejectDialogTitle}
+        description={`${t.tailorDashboard.rejectDialogBodyPrefix} ${confirmRejectOrder?.order_number ?? ''}?`}
         confirmLabel={t.dashboards.rejectOrder}
         onConfirm={async () => {
           if (confirmRejectOrder) {

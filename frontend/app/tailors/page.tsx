@@ -1,6 +1,7 @@
 'use client';
 
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Search, SlidersHorizontal, X } from 'lucide-react';
 import {
@@ -11,6 +12,7 @@ import {
 } from '@/lib/api/catalog';
 import { useI18n } from '@/lib/i18n';
 import { PublicShell } from '@/components/layout/PublicShell';
+import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { TailorCard } from '@/components/marketplace/TailorCard';
@@ -87,12 +89,23 @@ function ExploreTailorsContent() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-8">
-      <div className="space-y-2">
-        <h1 className="font-editorial text-3xl sm:text-4xl font-bold text-tejstitch-wine">
-          {t.tailorsPage.title}
-        </h1>
-        <p className="text-sm sm:text-base text-stone-600 max-w-2xl">{t.tailorsPage.subtitle}</p>
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-6">
+      <div className="rounded-3xl handloom-surface border border-tejstitch-gold/40 p-6 sm:p-8 flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div className="space-y-2 max-w-2xl">
+          <Badge variant="deepgreen">
+            {locale === 'te' ? 'మహిళా టైలర్లు & స్వయం సహాయక సంఘాలు' : 'Guntur & Andhra Pradesh Artisan Network'}
+          </Badge>
+          <h1 className="font-editorial text-3xl sm:text-4xl font-bold text-tejstitch-wine">
+            {t.tailorsPage.title}
+          </h1>
+          <p className="text-sm sm:text-base text-stone-700">{t.tailorsPage.subtitle}</p>
+        </div>
+
+        <Link href="/studios?tab=blouse" className="shrink-0">
+          <Button variant="primary" size="sm">
+            {locale === 'te' ? 'బ్లౌజ్ డిజైన్ స్టూడియో' : 'Open Blouse Studio'}
+          </Button>
+        </Link>
       </div>
 
       {/* Filters Bar */}

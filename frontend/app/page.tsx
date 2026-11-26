@@ -12,7 +12,9 @@ import {
   CheckCircle2,
   HeartHandshake,
   HelpCircle,
+  Layers,
   MapPin,
+  Palette,
   Ruler,
   Scissors,
   Search,
@@ -22,6 +24,7 @@ import {
   Truck,
   Users,
 } from 'lucide-react';
+import { AP_REGIONAL_WEAVES } from '@/components/studios/FabricExplorer';
 import { useI18n } from '@/lib/i18n';
 import {
   fetchCategories,
@@ -163,7 +166,7 @@ export default function HomePage() {
   return (
     <PublicShell>
       {/* 1–6: HERO SECTION + SEARCH */}
-      <section className="relative bg-tejstitch-cream border-b border-tejstitch-beige">
+      <section className="relative handloom-surface border-b border-tejstitch-beige">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-16 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <motion.div
             initial={{ opacity: 1, y: 0 }}
@@ -171,10 +174,15 @@ export default function HomePage() {
             transition={{ duration: 0.35 }}
             className="lg:col-span-7 space-y-5 min-w-0"
           >
-            <Badge variant="rose" className="px-3.5 py-1.5 text-xs sm:text-sm max-w-full">
-              <Sparkles className="w-4 h-4 shrink-0" />
-              <span className="min-w-0">{t.hero.badge}</span>
-            </Badge>
+            <div className="flex flex-wrap gap-2">
+              <Badge variant="gold" className="px-3.5 py-1.5 text-xs sm:text-sm max-w-full">
+                <Sparkles className="w-4 h-4 shrink-0" />
+                <span className="min-w-0">{t.hero.badge}</span>
+              </Badge>
+              <Badge variant="deepgreen" className="px-3 py-1.5 text-xs">
+                {locale === 'te' ? 'మంగళగిరి • ఉప్పాడ • గుంటూరు' : 'Mangalagiri • Uppada • Guntur'}
+              </Badge>
+            </div>
 
             <h1 className="font-editorial text-3xl sm:text-5xl lg:text-6xl font-bold text-tejstitch-wine leading-[1.16] break-words">
               {t.hero.title}
@@ -184,10 +192,10 @@ export default function HomePage() {
 
             {/* Primary & Secondary CTAs */}
             <div className="flex flex-wrap gap-3">
-              <Link href="/tailors">
+              <Link href="/studios?tab=blouse">
                 <Button variant="primary" size="lg">
                   <Scissors className="w-5 h-5" />
-                  {t.hero.ctaStitch}
+                  {locale === 'te' ? 'బ్లౌజ్ డిజైన్ స్టూడియో' : 'Design Your Blouse'}
                 </Button>
               </Link>
               <Link href="/tailors">
@@ -207,9 +215,9 @@ export default function HomePage() {
             {/* Search by Service & Location */}
             <form
               onSubmit={handleSearch}
-              className="bg-white rounded-2xl border border-tejstitch-beige shadow-fashion p-3 flex flex-col sm:flex-row gap-2.5 min-w-0"
+              className="bg-white rounded-2xl border border-tejstitch-gold/30 shadow-fashion p-3 flex flex-col sm:flex-row gap-2.5 min-w-0"
             >
-              <div className="flex-1 min-w-0 flex items-center gap-2 px-3 min-h-[48px] rounded-xl bg-tejstitch-cream/60">
+              <div className="flex-1 min-w-0 flex items-center gap-2 px-3 min-h-[48px] rounded-xl bg-tejstitch-ivory">
                 <Search className="w-4 h-4 text-tejstitch-wine shrink-0" />
                 <input
                   type="text"
@@ -220,8 +228,8 @@ export default function HomePage() {
                   className="w-full min-w-0 bg-transparent text-sm sm:text-base text-tejstitch-charcoal placeholder:text-stone-500 focus:outline-none"
                 />
               </div>
-              <div className="sm:w-52 min-w-0 flex items-center gap-2 px-3 min-h-[48px] rounded-xl bg-tejstitch-cream/60">
-                <MapPin className="w-4 h-4 text-tejstitch-burgundy shrink-0" />
+              <div className="sm:w-52 min-w-0 flex items-center gap-2 px-3 min-h-[48px] rounded-xl bg-tejstitch-ivory">
+                <MapPin className="w-4 h-4 text-tejstitch-terracotta shrink-0" />
                 <input
                   type="text"
                   value={locationQuery}
@@ -237,25 +245,25 @@ export default function HomePage() {
             </form>
           </motion.div>
 
-          {/* Editorial Photography Grid */}
+          {/* Authentic Indian Editorial Photography Grid */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.98 }}
+            initial={{ opacity: 1, scale: 1 }}
             animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.45 }}
+            transition={{ duration: 0.35 }}
             className="lg:col-span-5 grid grid-cols-2 gap-4"
           >
             <div className="space-y-4">
               <div className="rounded-3xl overflow-hidden border-2 border-white shadow-fashion-lg h-64 sm:h-72 bg-tejstitch-beige">
                 <SafeImage
-                  src="https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=800&q=80"
-                  alt="Indian traditional handwoven saree and custom blouse"
+                  src="/images/indian/hero-ap-saree.jpg"
+                  alt="Indian woman in maroon and gold Mangalagiri silk saree with tailored maggam blouse"
                   priority
-                  className="w-full h-full"
+                  className="w-full h-full object-top"
                 />
               </div>
-              <Card className="p-4 bg-tejstitch-wine text-white border-none">
-                <p className="text-xs uppercase tracking-wider text-tejstitch-rose font-semibold">
-                  Guntur Launch
+              <Card className="p-4 bg-[#1B4D3E] text-white border-none">
+                <p className="text-xs uppercase tracking-wider text-tejstitch-goldLight font-semibold">
+                  {locale === 'te' ? 'ఆంధ్రప్రదేశ్ ప్రత్యేకత' : 'Guntur & Andhra Pradesh'}
                 </p>
                 <p className="font-editorial text-lg font-bold mt-0.5">
                   {locale === 'te' ? '100% ధృవీకరించబడిన మహిళా టైలర్లు' : 'Verified Women Tailors & SHGs'}
@@ -263,19 +271,19 @@ export default function HomePage() {
               </Card>
             </div>
             <div className="space-y-4 pt-6">
-              <Card className="p-4 bg-white border-tejstitch-beige">
+              <Card className="p-4 bg-white border-tejstitch-gold/40">
                 <p className="text-xs text-stone-500 font-medium">
-                  {locale === 'te' ? 'ప్రారంభ ధరలు' : 'Transparent Pricing'}
+                  {locale === 'te' ? 'ప్రారంభ కుట్టు ధరలు' : 'Transparent Stitching'}
                 </p>
                 <p className="font-editorial text-2xl font-bold text-tejstitch-wine mt-0.5">₹380+</p>
                 <p className="text-xs text-stone-600">
-                  {locale === 'te' ? 'బ్లౌజులు, కుర్తీలు & ఆల్టరేషన్లు' : 'Blouses, Kurtis & Alterations'}
+                  {locale === 'te' ? 'బ్లౌజులు, కుర్తీలు & లంగా వోణీ' : 'Blouses, Kurtis & Half Sarees'}
                 </p>
               </Card>
               <div className="rounded-3xl overflow-hidden border-2 border-white shadow-fashion-lg h-64 sm:h-72 bg-tejstitch-beige">
                 <SafeImage
-                  src="https://images.unsplash.com/photo-1617627143750-d86bc21e42bb?auto=format&fit=crop&w=800&q=80"
-                  alt="Custom stitched ethnic kurti ensemble"
+                  src="/images/indian/cat-blouses.jpg"
+                  alt="Handcrafted bridal maggam zardosi maroon saree blouse"
                   priority
                   className="w-full h-full"
                 />
@@ -287,12 +295,12 @@ export default function HomePage() {
 
       {/* 5 LARGE SIMPLE CUSTOMER BUTTONS */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 -mt-5 relative z-10">
-        <Card className="p-4 sm:p-5 bg-white border-tejstitch-beige shadow-fashion-lg">
-          <p className="text-xs font-bold uppercase tracking-wider text-tejstitch-burgundy mb-3">
+        <Card className="p-4 sm:p-5 bg-white border-tejstitch-gold/30 shadow-fashion-lg">
+          <p className="text-xs font-bold uppercase tracking-wider text-tejstitch-terracotta mb-3">
             {t.quickActions.title}
           </p>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-            <Link href="/tailors">
+            <Link href="/studios?tab=blouse">
               <Button variant="primary" className="w-full justify-start text-sm">
                 <Scissors className="w-4 h-4 shrink-0" />
                 {t.quickActions.stitchDress}
@@ -310,10 +318,10 @@ export default function HomePage() {
                 {t.quickActions.shopBoutique}
               </Button>
             </Link>
-            <Link href="/dashboard">
+            <Link href="/fabrics">
               <Button variant="outline" className="w-full justify-start text-sm">
-                <Ruler className="w-4 h-4 shrink-0" />
-                {t.quickActions.myMeasurements}
+                <Palette className="w-4 h-4 shrink-0" />
+                {t.nav.fabrics}
               </Button>
             </Link>
             <Link href="/contact" className="col-span-2 sm:col-span-1">
@@ -326,23 +334,26 @@ export default function HomePage() {
         </Card>
       </section>
 
-      {/* 7: POPULAR STITCHING CATEGORIES */}
+      {/* 7: INDIAN CATEGORIES (12 TRADITIONAL & CUSTOM TAILORING CATEGORIES) */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 py-14 space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
+            <Badge variant="terracotta" className="mb-2">
+              {locale === 'te' ? '12 సంప్రదాయ & కస్టమ్ విభాగాలు' : '12 Indian Fashion & Stitching Categories'}
+            </Badge>
             <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-tejstitch-wine">
               {t.home.categoriesTitle}
             </h2>
             <p className="text-sm sm:text-base text-stone-600 mt-1">{t.home.categoriesSubtitle}</p>
           </div>
-          <Link href="/tailors" className="text-sm font-bold text-tejstitch-wine inline-flex items-center gap-1 hover:underline">
-            {t.home.viewAllTailors}
+          <Link href="/boutique" className="text-sm font-bold text-tejstitch-wine inline-flex items-center gap-1 hover:underline">
+            {t.home.viewAllBoutique}
             <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
 
         {loading ? (
-          <LoadingSkeletonGrid count={3} />
+          <LoadingSkeletonGrid count={4} />
         ) : loadError ? (
           <ErrorStateCard
             title={locale === 'te' ? 'సర్వర్‌కు కనెక్ట్ కాలేకపోయాము' : 'Could not load live marketplace data'}
@@ -356,37 +367,167 @@ export default function HomePage() {
             body={
               locale === 'te'
                 ? 'సేవా విభాగాలు త్వరలో జోడించబడతాయి.'
-                : 'Service categories will appear here once configured in Django.'
+                : 'Service categories will appear here once added.'
             }
           />
         ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4">
+            {categories.map((cat) => {
+              const targetHref =
+                cat.slug === 'fabrics-materials'
+                  ? '/fabrics'
+                  : cat.slug === 'sarees'
+                  ? `/boutique?category=${encodeURIComponent(cat.id)}`
+                  : `/tailors?service=${encodeURIComponent(cat.slug)}`;
+              return (
+                <Link key={cat.id} href={targetHref}>
+                  <Card className="overflow-hidden h-full hover:border-tejstitch-gold transition-colors group bg-white">
+                    <div className="h-32 bg-tejstitch-beige overflow-hidden">
+                      <SafeImage
+                        src={cat.image_url}
+                        alt={locale === 'te' && cat.name_te ? cat.name_te : cat.name}
+                        className="w-full h-full group-hover:scale-105 transition-transform duration-500"
+                      />
+                    </div>
+                    <div className="p-3.5 space-y-1">
+                      <h3 className="font-bold text-sm text-tejstitch-charcoal line-clamp-1">
+                        {locale === 'te' && cat.name_te ? cat.name_te : cat.name}
+                      </h3>
+                      <p className="text-[11px] text-stone-600 line-clamp-2">
+                        {locale === 'te' && cat.description_te ? cat.description_te : cat.description}
+                      </p>
+                      <p className="text-xs font-bold text-tejstitch-wine pt-0.5">
+                        ₹{cat.base_starting_price_inr}+
+                      </p>
+                    </div>
+                  </Card>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* ANDHRA PRADESH REGIONAL WEAVES + INTERACTIVE DESIGN STUDIOS */}
+      <section className="bg-[#FAF5EC] border-y border-tejstitch-beige py-14">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-10">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="max-w-2xl space-y-1">
+              <Badge variant="deepgreen">
+                {locale === 'te' ? 'ఆంధ్రప్రదేశ్ & దక్షిణ భారత వారసత్వం' : 'Andhra Pradesh & South Indian Craft'}
+              </Badge>
+              <h2 className="font-editorial text-2xl sm:text-3xl font-bold text-tejstitch-wine">
+                {locale === 'te'
+                  ? 'మంగళగిరి, ఉప్పాడ, గద్వాల్, వెంకటగిరి & కలంకారీ'
+                  : 'Regional Handloom & Heritage Textile Traditions'}
+              </h2>
+              <p className="text-sm text-stone-600">
+                {locale === 'te'
+                  ? 'బొటిక్ విక్రేతలు జోడించిన అసలైన వస్త్రాలను అన్వేషించడానికి నేతపై క్లిక్ చేయండి.'
+                  : 'Explore seller-verified weaves from Guntur and Andhra Pradesh, ready to shop or custom stitch.'}
+              </p>
+            </div>
+            <Link href="/fabrics">
+              <Button variant="outline" size="sm">
+                <Palette className="w-4 h-4" />
+                {locale === 'te' ? 'ఫ్యాబ్రిక్ ఎక్స్‌ప్లోరర్ చూడండి' : 'Open Fabric Explorer'}
+              </Button>
+            </Link>
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-            {categories.map((cat) => (
-              <Link key={cat.id} href={`/tailors?service=${encodeURIComponent(cat.slug)}`}>
-                <Card className="overflow-hidden h-full hover:border-tejstitch-wine transition-colors group">
+            {AP_REGIONAL_WEAVES.map((weave) => (
+              <Link key={weave.id} href={`/fabrics?region=${encodeURIComponent(weave.regionKey)}`}>
+                <Card className="overflow-hidden h-full bg-white hover:border-tejstitch-wine transition-all group">
                   <div className="h-36 bg-tejstitch-beige overflow-hidden">
                     <SafeImage
-                      src={cat.image_url}
-                      alt={locale === 'te' && cat.name_te ? cat.name_te : cat.name}
+                      src={weave.image}
+                      alt={locale === 'te' ? weave.titleTe : weave.titleEn}
                       className="w-full h-full group-hover:scale-105 transition-transform duration-500"
                     />
                   </div>
-                  <div className="p-4 space-y-1.5">
-                    <h3 className="font-bold text-base text-tejstitch-charcoal">
-                      {locale === 'te' && cat.name_te ? cat.name_te : cat.name}
+                  <div className="p-4 space-y-1">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-tejstitch-terracotta">
+                      {locale === 'te' ? weave.originTe : weave.originEn}
+                    </p>
+                    <h3 className="font-editorial text-lg font-bold text-tejstitch-wine">
+                      {locale === 'te' ? weave.titleTe : weave.titleEn}
                     </h3>
                     <p className="text-xs text-stone-600 line-clamp-2">
-                      {locale === 'te' && cat.description_te ? cat.description_te : cat.description}
-                    </p>
-                    <p className="text-sm font-bold text-tejstitch-wine pt-1">
-                      ₹{cat.base_starting_price_inr}+
+                      {locale === 'te' ? weave.noteTe : weave.noteEn}
                     </p>
                   </div>
                 </Card>
               </Link>
             ))}
           </div>
-        )}
+
+          {/* 3 Interactive Craft Studio Entry Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-2">
+            <Card className="p-6 bg-white border-tejstitch-gold/40 space-y-3 flex flex-col justify-between">
+              <div className="space-y-2">
+                <span className="h-11 w-11 rounded-2xl bg-tejstitch-wine text-white flex items-center justify-center">
+                  <Scissors className="w-5 h-5" />
+                </span>
+                <h3 className="font-editorial text-xl font-bold text-tejstitch-wine">
+                  {locale === 'te' ? 'బ్లౌజ్ డిజైన్ స్టూడియో' : 'Blouse Design Studio'}
+                </h3>
+                <p className="text-sm text-stone-600">
+                  {locale === 'te'
+                    ? 'నెక్, స్లీవ్స్, బ్యాక్ డిజైన్, మగ్గం వర్క్ మరియు నమూనా ఫోటోలతో కొటేషన్ పొందండి.'
+                    : 'Pick boat, sweetheart, potli back, maggam embroidery & send straight to a tailor.'}
+                </p>
+              </div>
+              <Link href="/studios?tab=blouse">
+                <Button variant="primary" size="sm" className="w-full">
+                  {locale === 'te' ? 'స్టూడియో తెరవండి' : 'Open Blouse Studio'}
+                </Button>
+              </Link>
+            </Card>
+
+            <Card className="p-6 bg-white border-tejstitch-gold/40 space-y-3 flex flex-col justify-between">
+              <div className="space-y-2">
+                <span className="h-11 w-11 rounded-2xl bg-[#1B4D3E] text-white flex items-center justify-center">
+                  <Layers className="w-5 h-5" />
+                </span>
+                <h3 className="font-editorial text-xl font-bold text-tejstitch-wine">
+                  {locale === 'te' ? 'అవుట్‌ఫిట్ కస్టమైజేషన్' : 'Outfit Customization Studio'}
+                </h3>
+                <p className="text-sm text-stone-600">
+                  {locale === 'te'
+                    ? 'కుర్తీ, లంగా వోణీ, సల్వార్, లెహంగా మరియు పురుషుల కుర్తాలను మీ కొలతలతో కుట్టించుకోండి.'
+                    : 'Customize kurtis, Langa Voni, salwar suits, lehengas, or men’s kurtas with your measurements.'}
+                </p>
+              </div>
+              <Link href="/studios?tab=outfit">
+                <Button variant="outline" size="sm" className="w-full">
+                  {locale === 'te' ? 'వస్త్ర డిజైన్ ప్రారంభించండి' : 'Customize an Outfit'}
+                </Button>
+              </Link>
+            </Card>
+
+            <Card className="p-6 bg-white border-tejstitch-gold/40 space-y-3 flex flex-col justify-between">
+              <div className="space-y-2">
+                <span className="h-11 w-11 rounded-2xl bg-tejstitch-terracotta text-white flex items-center justify-center">
+                  <Palette className="w-5 h-5" />
+                </span>
+                <h3 className="font-editorial text-xl font-bold text-tejstitch-wine">
+                  {locale === 'te' ? 'ఫ్యాబ్రిక్ ఎక్స్‌ప్లోరర్' : 'Indian Fabric Explorer'}
+                </h3>
+                <p className="text-sm text-stone-600">
+                  {locale === 'te'
+                    ? 'నేతల టెక్స్చర్, రంగుల స్వాచ్‌లు మరియు స్థానిక బొటిక్ ధరలను చూడండి.'
+                    : 'Browse real seller colour swatches, regional weave textures, stock counts & boutique pricing.'}
+                </p>
+              </div>
+              <Link href="/fabrics">
+                <Button variant="secondary" size="sm" className="w-full">
+                  {locale === 'te' ? 'ఫ్యాబ్రిక్స్ చూడండి' : 'Explore Fabrics'}
+                </Button>
+              </Link>
+            </Card>
+          </div>
+        </div>
       </section>
 
       {/* 8: FEATURED VERIFIED TAILORS */}
@@ -523,11 +664,12 @@ export default function HomePage() {
               </Link>
             </div>
           </div>
-          <div className="lg:col-span-5 min-h-[280px] bg-tejstitch-burgundy">
+          <div className="lg:col-span-5 min-h-[300px] bg-tejstitch-burgundy">
             <SafeImage
-              src="https://images.unsplash.com/photo-1558769132-cb1aea458c5e?auto=format&fit=crop&w=900&q=80"
-              alt="Women tailoring workshop and handcrafted fabrics"
-              className="w-full h-full"
+              src="/images/indian/tailor-indian-portrait-1.jpg"
+              alt="Guntur woman master tailor in her home tailoring workshop"
+              priority
+              className="w-full h-full object-top"
             />
           </div>
         </Card>
@@ -594,8 +736,8 @@ export default function HomePage() {
               <CheckCircle2 className="w-4 h-4 shrink-0" />
               <span>
                 {locale === 'te'
-                  ? 'ధన్యవాదాలు! ఇమెయిల్ అప్‌డేట్ సర్వీస్ దశ 5లో యాక్టివేట్ అవుతుంది.'
-                  : 'Email validated! Newsletter delivery persistence will be activated in Phase 5.'}
+                  ? 'ధన్యవాదాలు! గుంటూరు మరియు ఆంధ్రప్రదేశ్ అప్‌డేట్‌ల కోసం మీ ఇమెయిల్ నమోదైంది.'
+                  : 'Thank you! Your email is noted for upcoming Andhra Pradesh weaver & tailor clusters.'}
               </span>
             </div>
           ) : (

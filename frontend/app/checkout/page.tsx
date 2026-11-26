@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -8,7 +8,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import {
   AlertCircle,
   ArrowLeft,
-  CheckCircle2,
   CreditCard,
   Info,
   MapPin,
@@ -19,7 +18,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { useCart } from '@/lib/cart/CartContext';
-import { useI18n } from '@/lib/i18n';
+import { translateOrderStatus, useI18n } from '@/lib/i18n';
 import {
   AddressItem,
   checkoutBoutiqueOrder,
@@ -47,16 +46,15 @@ declare global {
   }
 }
 
-const addressSchema = z.object({
-  label: z.string().min(2, 'Enter label (e.g. Home)'),
-  recipient_name: z.string().min(2, 'Enter recipient name'),
-  phone: z.string().regex(/^\+?[0-9]{10,15}$/, 'Enter valid 10–15 digit phone'),
-  line1: z.string().min(4, 'Enter street / door number'),
-  area: z.string().min(2, 'Enter locality/area'),
-  city: z.string().min(2, 'Enter city'),
-  pincode: z.string().regex(/^[0-9]{6}$/, 'Enter valid 6-digit pincode'),
-});
-type AddressValues = z.infer<typeof addressSchema>;
+type AddressValues = {
+  label: string;
+  recipient_name: string;
+  phone: string;
+  line1: string;
+  area: string;
+  city: string;
+  pincode: string;
+};
 
 function loadRazorpayScript(): Promise<boolean> {
   return new Promise((resolve) => {
@@ -73,7 +71,7 @@ function loadRazorpayScript(): Promise<boolean> {
 export default function CheckoutPage() {
   const { user, loading: authLoading } = useAuth();
   const { items, subtotal, deliveryFee, total, stockIssues, refreshServerCart } = useCart();
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
 
   const [addresses, setAddresses] = useState<AddressItem[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState('');
@@ -87,6 +85,20 @@ export default function CheckoutPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  const addressSchema = useMemo(
+    () =>
+      z.object({
+        label: z.string().min(2, t.validation.enterLabel),
+        recipient_name: z.string().min(2, t.validation.enterRecipient),
+        phone: z.string().regex(/^\+?[0-9]{10,15}$/, t.validation.validPhone),
+        line1: z.string().min(4, t.validation.enterStreet),
+        area: z.string().min(2, t.validation.enterArea),
+        city: z.string().min(2, t.validation.enterCity),
+        pincode: z.string().regex(/^[0-9]{6}$/, t.validation.validPincode),
+      }),
+    [t]
+  );
+
   const {
     register,
     handleSubmit,
@@ -94,7 +106,7 @@ export default function CheckoutPage() {
     formState: { errors, isSubmitting: savingAddr },
   } = useForm<AddressValues>({
     resolver: zodResolver(addressSchema),
-    defaultValues: { label: 'Home', city: 'Guntur', recipient_name: user?.full_name || '', phone: user?.phone || '' },
+    defaultValues: { label: locale === 'te' ? 'ఇల్లు' : 'Home', city: 'Guntur', recipient_name: user?.full_name || '', phone: user?.phone || '' },
   });
 
   const loadAddresses = useCallback(async () => {
@@ -129,7 +141,7 @@ export default function CheckoutPage() {
       setShowAddAddress(false);
       reset();
     } catch (err) {
-      setErrorMsg(err instanceof ApiError ? err.message : 'Could not save address.');
+      setErrorMsg(err instanceof ApiError ? err.message : t.common.errorTitle);
     }
   };
 
@@ -137,7 +149,7 @@ export default function CheckoutPage() {
     setErrorMsg(null);
     setPaymentModeNote(null);
     if (!selectedAddressId) {
-      setErrorMsg('Please select or add a delivery address.');
+      setErrorMsg(t.checkout.selectAddressErr);
       return;
     }
     setSubmitting(true);
@@ -155,7 +167,7 @@ export default function CheckoutPage() {
       }
       await startPaymentFlow(order);
     } catch (err) {
-      setErrorMsg(err instanceof ApiError ? err.message : 'Checkout failed. Please review your bag.');
+      setErrorMsg(err instanceof ApiError ? err.message : t.checkout.checkoutFailedErr);
     } finally {
       setSubmitting(false);
     }
@@ -165,16 +177,13 @@ export default function CheckoutPage() {
     setErrorMsg(null);
     const payInit = await initiateOrderPayment(order.id);
     if (payInit.integration_mode === 'unconfigured' || !payInit.checkout) {
-      setPaymentModeNote(
-        payInit.note ||
-          'Razorpay credentials are not configured on the server. Order saved in pending_payment non-payment mode.'
-      );
+      setPaymentModeNote(payInit.note || t.checkout.testPaymentModeFallback);
       return;
     }
 
     const loaded = await loadRazorpayScript();
     if (!loaded || !window.Razorpay) {
-      setErrorMsg('Could not load Razorpay Checkout script. Check your internet connection and retry.');
+      setErrorMsg(t.validation.unableToConnect);
       return;
     }
 
@@ -184,7 +193,7 @@ export default function CheckoutPage() {
       amount: checkout.amount_paise,
       currency: checkout.currency,
       name: 'TEJSTITCH',
-      description: `Order ${checkout.order_number}`,
+      description: `${checkout.order_number}`,
       order_id: checkout.razorpay_order_id,
       prefill: checkout.prefill,
       theme: { color: '#641E36' },
@@ -202,24 +211,24 @@ export default function CheckoutPage() {
           });
           setPaymentSuccessOrder(verified.order);
         } catch (err) {
-          setErrorMsg(err instanceof ApiError ? err.message : 'Payment signature verification failed.');
+          setErrorMsg(err instanceof ApiError ? err.message : t.common.errorTitle);
         }
       },
       modal: {
         ondismiss: async () => {
           try {
-            const updated = await markOrderPaymentFailed(order.id, 'Checkout modal closed before completing payment');
+            const updated = await markOrderPaymentFailed(order.id, 'Checkout cancelled before completion');
             setCreatedOrder(updated);
           } catch {
             // ignore
           }
-          setErrorMsg('Payment was cancelled before completion. You can safely retry payment below.');
+          setErrorMsg(t.checkout.checkoutFailedErr);
         },
       },
     });
 
     rzp.on('payment.failed', async (resp) => {
-      const desc = resp.error?.description || 'Payment failed at gateway';
+      const desc = resp.error?.description || t.checkout.checkoutFailedErr;
       try {
         const updated = await markOrderPaymentFailed(order.id, desc);
         setCreatedOrder(updated);
@@ -235,7 +244,9 @@ export default function CheckoutPage() {
   if (authLoading) {
     return (
       <PublicShell>
-        <div className="max-w-4xl mx-auto px-4 py-16 text-center text-tejstitch-wine font-semibold">Loading checkout...</div>
+        <div className="max-w-4xl mx-auto px-4 py-16 text-center text-tejstitch-wine font-semibold">
+          {t.checkout.loading}
+        </div>
       </PublicShell>
     );
   }
@@ -246,18 +257,14 @@ export default function CheckoutPage() {
         <div className="max-w-lg mx-auto px-4 py-16">
           <Card className="p-8 text-center space-y-4 bg-white">
             <ShoppingBag className="w-10 h-10 text-tejstitch-wine mx-auto" />
-            <h1 className="font-editorial text-2xl font-bold text-tejstitch-wine">
-              {locale === 'te' ? 'చెకౌట్ కోసం లాగిన్ అవ్వండి' : 'Sign in to complete your order'}
-            </h1>
-            <p className="text-sm text-stone-600">
-              Your bag items will automatically sync to your account once you sign in.
-            </p>
+            <h1 className="font-editorial text-2xl font-bold text-tejstitch-wine">{t.checkout.signInHeading}</h1>
+            <p className="text-sm text-stone-600">{t.checkout.signInBody}</p>
             <div className="flex gap-3 justify-center">
               <Link href="/login">
-                <Button variant="primary">Sign In</Button>
+                <Button variant="primary">{t.nav.login}</Button>
               </Link>
               <Link href="/register">
-                <Button variant="outline">Create Account</Button>
+                <Button variant="outline">{t.nav.register}</Button>
               </Link>
             </div>
           </Card>
@@ -272,12 +279,10 @@ export default function CheckoutPage() {
         <div className="max-w-lg mx-auto px-4 py-16">
           <Card className="p-8 text-center space-y-4 bg-white">
             <AlertCircle className="w-10 h-10 text-amber-700 mx-auto" />
-            <h1 className="font-editorial text-2xl font-bold text-tejstitch-wine">Customer Account Required</h1>
-            <p className="text-sm text-stone-600">
-              You are currently signed in as <strong>{user.role}</strong>. Please use a customer account to place boutique orders.
-            </p>
+            <h1 className="font-editorial text-2xl font-bold text-tejstitch-wine">{t.checkout.customerOnlyTitle}</h1>
+            <p className="text-sm text-stone-600">{t.checkout.customerOnlyBody}</p>
             <Link href="/dashboard">
-              <Button>Back to My Dashboard</Button>
+              <Button>{t.checkout.backToDashboard}</Button>
             </Link>
           </Card>
         </div>
@@ -290,12 +295,10 @@ export default function CheckoutPage() {
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
         <Link href="/boutique" className="inline-flex items-center gap-1.5 text-sm font-semibold text-tejstitch-wine hover:underline">
           <ArrowLeft className="w-4 h-4" />
-          Back to Boutique
+          {t.checkout.backToBoutique}
         </Link>
 
-        <h1 className="font-editorial text-3xl sm:text-4xl font-bold text-tejstitch-wine">
-          {locale === 'te' ? 'సురక్షిత చెకౌట్' : 'Secure Boutique Checkout'}
-        </h1>
+        <h1 className="font-editorial text-3xl sm:text-4xl font-bold text-tejstitch-wine">{t.checkout.title}</h1>
 
         {errorMsg && (
           <div role="alert" className="rounded-xl bg-red-50 border border-red-200 p-4 text-sm text-red-800 flex items-start gap-2">
@@ -306,47 +309,47 @@ export default function CheckoutPage() {
 
         {paymentSuccessOrder ? (
           <Card className="p-8 bg-white space-y-4 max-w-2xl">
-            <Badge variant="success">Payment Verified on Backend</Badge>
+            <Badge variant="success">{t.checkout.paymentVerified}</Badge>
             <h2 className="font-editorial text-3xl font-bold text-tejstitch-wine">
-              Order {paymentSuccessOrder.order_number} Confirmed!
+              {paymentSuccessOrder.order_number} {t.checkout.orderConfirmedSuffix}
             </h2>
             <p className="text-sm text-stone-700">
-              Total Paid: <strong>₹{paymentSuccessOrder.total_inr}</strong> • Status:{' '}
-              <strong>{paymentSuccessOrder.status.replace(/_/g, ' ')}</strong>
+              {t.checkout.totalPaid}: <strong>₹{paymentSuccessOrder.total_inr}</strong> • {t.checkout.statusLabel}:{' '}
+              <strong>{translateOrderStatus(paymentSuccessOrder.status, locale)}</strong>
             </p>
             <Link href="/dashboard/customer">
-              <Button size="lg">Track Order in My Dashboard</Button>
+              <Button size="lg">{t.checkout.trackInDashboard}</Button>
             </Link>
           </Card>
         ) : createdOrder && paymentModeNote ? (
           <Card className="p-8 bg-white space-y-4 max-w-2xl border-2 border-amber-300">
             <div className="flex items-center gap-2 text-amber-800 font-bold">
               <Info className="w-5 h-5" />
-              <span>Development Non-Payment Mode (Razorpay Keys Not Configured)</span>
+              <span>{t.checkout.testPaymentModeTitle}</span>
             </div>
             <h2 className="font-editorial text-2xl font-bold text-tejstitch-wine">
-              Order {createdOrder.order_number} Saved ({createdOrder.status})
+              {t.checkout.orderSavedLabel}: {createdOrder.order_number} ({translateOrderStatus(createdOrder.status, locale)})
             </h2>
             <p className="text-sm text-stone-700">{paymentModeNote}</p>
             <p className="text-sm font-semibold text-tejstitch-charcoal">
-              Authoritative Server Total: ₹{createdOrder.total_inr} (Delivery: ₹{createdOrder.delivery_fee_inr})
+              {t.checkout.serverTotalLabel}: ₹{createdOrder.total_inr} ({t.checkout.deliveryFeeLabel}: ₹{createdOrder.delivery_fee_inr})
             </p>
             <div className="flex flex-wrap gap-3 pt-2">
               <Button onClick={() => startPaymentFlow(createdOrder)}>
                 <RefreshCw className="w-4 h-4" />
-                Retry Payment Check
+                {t.checkout.retryPaymentCheck}
               </Button>
               <Link href="/dashboard/customer">
-                <Button variant="outline">View Order in Dashboard</Button>
+                <Button variant="outline">{t.checkout.viewOrderDashboard}</Button>
               </Link>
             </div>
           </Card>
         ) : items.length === 0 && !createdOrder ? (
           <Card className="p-8 bg-white text-center space-y-4">
             <ShoppingBag className="w-12 h-12 text-tejstitch-rose mx-auto" />
-            <h2 className="font-editorial text-2xl font-bold text-tejstitch-charcoal">Your shopping bag is empty</h2>
+            <h2 className="font-editorial text-2xl font-bold text-tejstitch-charcoal">{t.checkout.emptyBagTitle}</h2>
             <Link href="/boutique">
-              <Button>Explore Boutique</Button>
+              <Button>{t.home.viewAllBoutique}</Button>
             </Link>
           </Card>
         ) : (
@@ -357,16 +360,16 @@ export default function CheckoutPage() {
                 <div className="flex items-center justify-between">
                   <h2 className="font-editorial text-xl font-bold text-tejstitch-wine flex items-center gap-2">
                     <MapPin className="w-5 h-5" />
-                    1. Select Delivery Address
+                    {t.checkout.step1Address}
                   </h2>
                   <Button variant="outline" size="sm" onClick={() => setShowAddAddress(!showAddAddress)}>
                     <Plus className="w-4 h-4" />
-                    Add Address
+                    {t.checkout.addAddress}
                   </Button>
                 </div>
 
                 {addresses.length === 0 ? (
-                  <p className="text-sm text-stone-600">No saved address yet. Please add one below.</p>
+                  <p className="text-sm text-stone-600">{t.checkout.noSavedAddress}</p>
                 ) : (
                   <div className="space-y-2.5">
                     {addresses.map((a) => (
@@ -401,20 +404,20 @@ export default function CheckoutPage() {
                 {showAddAddress && (
                   <form onSubmit={handleSubmit(handleSaveAddress)} className="pt-4 border-t border-tejstitch-beige space-y-3">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <Input label="Label" error={errors.label?.message} {...register('label')} />
-                      <Input label="Recipient Name" error={errors.recipient_name?.message} {...register('recipient_name')} />
+                      <Input label={t.checkout.addressLabel} error={errors.label?.message} {...register('label')} />
+                      <Input label={t.checkout.recipientName} error={errors.recipient_name?.message} {...register('recipient_name')} />
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <Input label="Phone" error={errors.phone?.message} {...register('phone')} />
-                      <Input label="Pincode" error={errors.pincode?.message} {...register('pincode')} />
+                      <Input label={t.checkout.phone} error={errors.phone?.message} {...register('phone')} />
+                      <Input label={t.checkout.pincode} error={errors.pincode?.message} {...register('pincode')} />
                     </div>
-                    <Input label="Door No. & Street" error={errors.line1?.message} {...register('line1')} />
+                    <Input label={t.checkout.street} error={errors.line1?.message} {...register('line1')} />
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <Input label="Area / Locality" error={errors.area?.message} {...register('area')} />
-                      <Input label="City" error={errors.city?.message} {...register('city')} />
+                      <Input label={t.checkout.area} error={errors.area?.message} {...register('area')} />
+                      <Input label={t.checkout.city} error={errors.city?.message} {...register('city')} />
                     </div>
                     <Button type="submit" disabled={savingAddr}>
-                      {savingAddr ? 'Saving...' : 'Save Address'}
+                      {savingAddr ? t.common.saving : t.checkout.saveAddress}
                     </Button>
                   </form>
                 )}
@@ -423,19 +426,21 @@ export default function CheckoutPage() {
               {/* Step 2: Review Items */}
               <Card className="p-6 bg-white space-y-4">
                 <h2 className="font-editorial text-xl font-bold text-tejstitch-wine">
-                  2. Review Items ({createdOrder ? createdOrder.items.length : items.length})
+                  {t.checkout.step2Review} ({createdOrder ? createdOrder.items.length : items.length})
                 </h2>
                 <div className="space-y-3">
                   {items.map((item) => {
                     const img =
                       item.product.images?.find((i) => i.is_primary)?.image_url || item.product.images?.[0]?.image_url;
+                    const nameDisplay =
+                      locale === 'te' && item.product.name_te ? item.product.name_te : item.product.name;
                     return (
                       <div key={item.key} className="flex items-center gap-3 p-3 rounded-xl bg-tejstitch-cream">
-                        <SafeImage src={img} alt={item.product.name} className="w-16 h-16 rounded-lg shrink-0" />
+                        <SafeImage src={img} alt={nameDisplay} className="w-16 h-16 rounded-lg shrink-0" />
                         <div className="flex-1 min-w-0">
-                          <p className="font-bold text-sm truncate">{item.product.name}</p>
+                          <p className="font-bold text-sm truncate">{nameDisplay}</p>
                           <p className="text-xs text-stone-500">
-                            {item.variant ? `${item.variant.size} • ${item.variant.color_name}` : 'Standard'} • Qty:{' '}
+                            {item.variant ? `${item.variant.size} • ${item.variant.color_name}` : t.checkout.standardVariant} • {t.checkout.qtyLabel}:{' '}
                             {item.quantity}
                           </p>
                         </div>
@@ -450,36 +455,36 @@ export default function CheckoutPage() {
             {/* Summary & Pay */}
             <div className="lg:col-span-5">
               <Card className="p-6 bg-white space-y-4 sticky top-24">
-                <h2 className="font-editorial text-2xl font-bold text-tejstitch-wine">3. Payment Summary</h2>
+                <h2 className="font-editorial text-2xl font-bold text-tejstitch-wine">{t.checkout.step3Summary}</h2>
 
                 <Input
-                  label="Coupon Code (Optional)"
-                  placeholder="Enter valid coupon if issued"
+                  label={t.checkout.couponLabel}
+                  placeholder={t.checkout.couponPlaceholder}
                   value={couponCode}
                   onChange={(e) => setCouponCode(e.target.value)}
                 />
 
                 <div className="space-y-2 text-sm border-t border-tejstitch-beige pt-4">
                   <div className="flex justify-between">
-                    <span className="text-stone-600">Item Subtotal</span>
+                    <span className="text-stone-600">{t.checkout.itemSubtotal}</span>
                     <span className="font-semibold">₹{(createdOrder ? Number(createdOrder.subtotal_inr) : subtotal).toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-stone-600">Delivery Charges (Free ≥ ₹999)</span>
+                    <span className="text-stone-600">{t.checkout.deliveryCharges}</span>
                     <span className="font-semibold">
                       {(createdOrder ? Number(createdOrder.delivery_fee_inr) : deliveryFee) === 0
-                        ? 'FREE'
+                        ? t.common.free
                         : `₹${(createdOrder ? Number(createdOrder.delivery_fee_inr) : deliveryFee).toFixed(2)}`}
                     </span>
                   </div>
                   {createdOrder && Number(createdOrder.discount_inr) > 0 && (
                     <div className="flex justify-between text-emerald-700">
-                      <span>Coupon Discount</span>
+                      <span>{t.checkout.couponDiscount}</span>
                       <span>-₹{createdOrder.discount_inr}</span>
                     </div>
                   )}
                   <div className="flex justify-between text-lg font-bold border-t border-tejstitch-beige pt-3">
-                    <span>Final Payable</span>
+                    <span>{t.checkout.finalPayable}</span>
                     <span className="text-tejstitch-wine text-2xl">
                       ₹{(createdOrder ? Number(createdOrder.total_inr) : total).toFixed(2)}
                     </span>
@@ -488,7 +493,7 @@ export default function CheckoutPage() {
 
                 {stockIssues.length > 0 && (
                   <div className="rounded-xl bg-red-50 border border-red-200 p-3 text-xs text-red-800">
-                    Please fix stock quantities in your bag before placing the order.
+                    {t.checkout.fixStockNotice}
                   </div>
                 )}
 
@@ -500,18 +505,15 @@ export default function CheckoutPage() {
                 >
                   <CreditCard className="w-5 h-5" />
                   {submitting
-                    ? 'Processing...'
+                    ? t.common.processing
                     : createdOrder
-                      ? 'Retry Payment'
-                      : 'Confirm Order & Proceed to Payment'}
+                      ? t.checkout.retryPayment
+                      : t.checkout.confirmAndPay}
                 </Button>
 
                 <p className="text-xs text-stone-500 flex items-start gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-tejstitch-wine shrink-0 mt-0.5" />
-                  <span>
-                    Prices, stock, and Razorpay signatures are verified strictly by the Django backend. No card details
-                    are ever stored.
-                  </span>
+                  <span>{t.checkout.securityNote}</span>
                 </p>
               </Card>
             </div>

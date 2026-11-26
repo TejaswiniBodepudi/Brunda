@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { AlertTriangle } from 'lucide-react';
+import { useI18n } from '@/lib/i18n';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 
@@ -9,8 +10,8 @@ export function ConfirmDialog({
   open,
   title,
   description,
-  confirmLabel = 'Confirm',
-  cancelLabel = 'Cancel',
+  confirmLabel,
+  cancelLabel,
   onConfirm,
   onCancel,
   loading = false,
@@ -24,7 +25,10 @@ export function ConfirmDialog({
   onCancel: () => void;
   loading?: boolean;
 }) {
+  const { t } = useI18n();
   if (!open) return null;
+  const resolvedConfirm = confirmLabel || t.common.confirm;
+  const resolvedCancel = cancelLabel || t.common.cancel;
   return (
     <div
       role="dialog"
@@ -46,10 +50,10 @@ export function ConfirmDialog({
         </div>
         <div className="flex justify-end gap-2.5 pt-2">
           <Button variant="outline" size="sm" onClick={onCancel} disabled={loading}>
-            {cancelLabel}
+            {resolvedCancel}
           </Button>
           <Button variant="primary" size="sm" onClick={onConfirm} disabled={loading}>
-            {loading ? '...' : confirmLabel}
+            {loading ? '...' : resolvedConfirm}
           </Button>
         </div>
       </Card>

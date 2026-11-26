@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
@@ -16,18 +16,25 @@ import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { LanguageToggle } from '@/components/ui/LanguageToggle';
 
-const loginSchema = z.object({
-  identifier: z.string().min(4, 'Enter a valid phone number or email'),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
-});
-
-type LoginFormValues = z.infer<typeof loginSchema>;
+type LoginFormValues = {
+  identifier: string;
+  password: string;
+};
 
 export default function LoginPage() {
   const router = useRouter();
   const { login } = useAuth();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [serverError, setServerError] = useState<string | null>(null);
+
+  const loginSchema = useMemo(
+    () =>
+      z.object({
+        identifier: z.string().min(4, t.validation.enterIdentifier),
+        password: z.string().min(8, t.validation.passwordMin8),
+      }),
+    [t]
+  );
 
   const {
     register,
@@ -46,7 +53,7 @@ export default function LoginPage() {
       if (err instanceof ApiError) {
         setServerError(err.message);
       } else {
-        setServerError('Unable to reach server. Please check your connection and try again.');
+        setServerError(t.validation.unableToConnect);
       }
     }
   };
@@ -82,7 +89,7 @@ export default function LoginPage() {
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <Input
               label={t.auth.identifierLabel}
-              placeholder="+919848011223 or name@example.com"
+              placeholder={locale === 'te' ? '+919848011223 లేదా name@example.com' : '+919848011223 or name@example.com'}
               error={errors.identifier?.message}
               {...register('identifier')}
             />

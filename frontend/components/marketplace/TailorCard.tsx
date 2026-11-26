@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { CheckCircle2, Clock, MapPin, Star, Users } from 'lucide-react';
+import { CheckCircle2, Clock, MapPin, Scissors, Star, Users } from 'lucide-react';
 import { TailorItem } from '@/lib/api/catalog';
 import { useI18n } from '@/lib/i18n';
 import { Card } from '@/components/ui/Card';
@@ -28,13 +28,13 @@ export function TailorCard({ tailor }: { tailor: TailorItem }) {
           : 'Offline';
 
   return (
-    <Card className="overflow-hidden flex flex-col justify-between hover:shadow-fashion-lg transition-shadow">
+    <Card className="overflow-hidden flex flex-col justify-between bg-white border-tejstitch-beige hover:border-tejstitch-gold hover:shadow-fashion-lg transition-all">
       <div>
         <div className="relative h-52 bg-tejstitch-beige overflow-hidden">
-          <SafeImage src={previewImage} alt={displayName} priority className="w-full h-full" />
+          <SafeImage src={previewImage} alt={displayName} priority className="w-full h-full object-top" />
           <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
             {tailor.verification_status === 'verified' && (
-              <Badge variant="success">
+              <Badge variant="deepgreen">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 {t.tailorsPage.verifiedBadge}
               </Badge>
@@ -99,11 +99,19 @@ export function TailorCard({ tailor }: { tailor: TailorItem }) {
             {availabilityLabel}
           </span>
         </div>
-        <Link href={`/tailors/${tailor.id}`} className="block">
-          <Button variant="primary" className="w-full">
-            {t.tailorsPage.viewProfile}
-          </Button>
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href={`/tailors/${tailor.id}`} className="flex-1">
+            <Button variant="primary" size="sm" className="w-full whitespace-nowrap">
+              {t.tailorsPage.viewProfile}
+            </Button>
+          </Link>
+          <Link href={`/studios?tab=blouse&tailor=${tailor.id}`} className="shrink-0">
+            <Button variant="outline" size="sm" className="whitespace-nowrap">
+              <Scissors className="w-3.5 h-3.5" />
+              {locale === 'te' ? 'డిజైన్' : 'Studio'}
+            </Button>
+          </Link>
+        </div>
       </div>
     </Card>
   );

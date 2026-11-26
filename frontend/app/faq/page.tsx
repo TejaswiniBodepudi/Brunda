@@ -42,7 +42,7 @@ export default function FAQPage() {
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-12 space-y-6">
         <div className="space-y-2">
           <h1 className="font-editorial text-3xl sm:text-4xl font-bold text-tejstitch-wine">
-            {locale === 'te' ? 'తరచుగా అడిగే ప్రశ్నలు (FAQs)' : 'Frequently Asked Questions'}
+            {locale === 'te' ? 'తరచుగా అడిగే ప్రశ్నలు' : 'Frequently Asked Questions'}
           </h1>
           <p className="text-sm sm:text-base text-stone-600">
             {locale === 'te'

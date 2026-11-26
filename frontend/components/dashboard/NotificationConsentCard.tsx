@@ -13,7 +13,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 
 export function NotificationConsentCard() {
-  const { locale } = useI18n();
+  const { t } = useI18n();
   const [data, setData] = useState<NotificationPreferencesData | null>(null);
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
@@ -43,29 +43,25 @@ export function NotificationConsentCard() {
   const rows: Array<{
     key: 'whatsapp_opt_in' | 'email_opt_in' | 'sms_opt_in';
     icon: React.ElementType;
-    labelEn: string;
-    labelTe: string;
+    label: string;
     configured: boolean;
   }> = [
     {
       key: 'whatsapp_opt_in',
       icon: MessageSquare,
-      labelEn: 'WhatsApp Order Updates (Meta Cloud API)',
-      labelTe: 'వాట్సాప్ ఆర్డర్ అప్‌డేట్‌లు',
+      label: t.notifications.whatsappLabel,
       configured: data.providers.whatsapp.configured,
     },
     {
       key: 'email_opt_in',
       icon: Mail,
-      labelEn: 'Email Receipts & Quotations',
-      labelTe: 'ఇమెయిల్ రసీదులు & కొటేషన్లు',
+      label: t.notifications.emailLabel,
       configured: data.providers.email.configured,
     },
     {
       key: 'sms_opt_in',
       icon: Smartphone,
-      labelEn: 'SMS Delivery Alerts',
-      labelTe: 'ఎస్ఎంఎస్ డెలివరీ అలర్ట్‌లు',
+      label: t.notifications.smsLabel,
       configured: data.providers.sms.configured,
     },
   ];
@@ -75,20 +71,16 @@ export function NotificationConsentCard() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-editorial text-xl font-bold text-tejstitch-wine flex items-center gap-2">
           <Bell className="w-5 h-5" />
-          {locale === 'te' ? 'నోటిఫికేషన్ సమ్మతి (Consent)' : 'Notification Consent & Channels'}
+          {t.notifications.consentTitle}
         </h2>
         {savedNotice && (
           <Badge variant="success" className="inline-flex items-center gap-1">
-            <CheckCircle2 className="w-3.5 h-3.5" /> Saved
+            <CheckCircle2 className="w-3.5 h-3.5" /> {t.notifications.saved}
           </Badge>
         )}
       </div>
 
-      <p className="text-xs text-stone-600">
-        {locale === 'te'
-          ? 'మీ అనుమతితో మాత్రమే WhatsApp / Email / SMS సందేశాలు పంపబడతాయి.'
-          : 'External messages are dispatched strictly when your consent is enabled and backend provider credentials are active.'}
-      </p>
+      <p className="text-xs text-stone-600">{t.notifications.consentBody}</p>
 
       <div className="space-y-3">
         {rows.map((row) => {
@@ -102,11 +94,9 @@ export function NotificationConsentCard() {
               <div className="flex items-center gap-3">
                 <Icon className="w-4 h-4 text-tejstitch-wine shrink-0" />
                 <div>
-                  <p className="text-sm font-semibold text-tejstitch-charcoal">
-                    {locale === 'te' ? row.labelTe : row.labelEn}
-                  </p>
+                  <p className="text-sm font-semibold text-tejstitch-charcoal">{row.label}</p>
                   <p className="text-xs text-stone-500">
-                    Gateway: {row.configured ? 'Configured' : 'Awaiting credentials (in-app active)'}
+                    {row.configured ? t.notifications.gatewayActive : t.notifications.gatewayPending}
                   </p>
                 </div>
               </div>
@@ -117,7 +107,7 @@ export function NotificationConsentCard() {
                 disabled={saving}
                 onClick={() => toggle(row.key)}
               >
-                {active ? 'Opted In' : 'Opted Out'}
+                {active ? t.notifications.optedIn : t.notifications.optedOut}
               </Button>
             </div>
           );

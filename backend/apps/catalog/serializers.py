@@ -70,7 +70,12 @@ class ProductImageSerializer(serializers.ModelSerializer):
 
 class ProductSerializer(serializers.ModelSerializer):
     boutique_name = serializers.CharField(source="boutique.business_name", read_only=True)
+    boutique_city = serializers.CharField(source="boutique.city", read_only=True)
+    boutique_state = serializers.CharField(source="boutique.state", read_only=True)
+    boutique_verified = serializers.SerializerMethodField()
     category_name = serializers.CharField(source="category.name", read_only=True)
+    category_name_te = serializers.CharField(source="category.name_te", read_only=True)
+    category_slug = serializers.CharField(source="category.slug", read_only=True)
     variants = ProductVariantSerializer(many=True, read_only=True)
     images = ProductImageSerializer(many=True, read_only=True)
 
@@ -80,14 +85,22 @@ class ProductSerializer(serializers.ModelSerializer):
             "id",
             "boutique",
             "boutique_name",
+            "boutique_city",
+            "boutique_state",
+            "boutique_verified",
             "category",
             "category_name",
+            "category_name_te",
+            "category_slug",
             "name",
             "name_te",
             "slug",
             "description",
             "fabric",
             "craft_style",
+            "regional_tradition",
+            "occasion",
+            "is_handloom_verified",
             "price_inr",
             "compare_at_price_inr",
             "ready_to_wear",
@@ -98,6 +111,9 @@ class ProductSerializer(serializers.ModelSerializer):
             "variants",
             "images",
         ]
+
+    def get_boutique_verified(self, obj: Product) -> bool:
+        return obj.boutique.verification_status == "verified"
 
 
 class BoutiqueDiscoverySerializer(BoutiquePublicSerializer):
@@ -162,6 +178,9 @@ class BoutiqueProductManageSerializer(serializers.ModelSerializer):
             "description",
             "fabric",
             "craft_style",
+            "regional_tradition",
+            "occasion",
+            "is_handloom_verified",
             "price_inr",
             "compare_at_price_inr",
             "ready_to_wear",
@@ -172,7 +191,7 @@ class BoutiqueProductManageSerializer(serializers.ModelSerializer):
             "images",
             "created_at",
         ]
-        read_only_fields = ["id", "slug", "created_at"]
+        read_only_fields = ["id", "slug", "is_handloom_verified", "created_at"]
 
     def validate_price_inr(self, value):
         if value <= 0:

@@ -34,30 +34,35 @@ export function SiteHeader() {
     { href: '/', label: t.nav.home },
     { href: '/tailors', label: t.nav.tailors },
     { href: '/boutique', label: t.nav.boutique },
+    { href: '/studios', label: t.nav.studios },
+    { href: '/fabrics', label: t.nav.fabrics },
     { href: '/how-it-works', label: t.nav.howItWorks },
-    { href: '/about', label: t.nav.about },
     { href: '/contact', label: t.nav.contact },
   ];
 
   return (
-    <header className="sticky top-0 z-40 w-full max-w-full overflow-x-hidden border-b border-tejstitch-beige bg-white/95 backdrop-blur">
+    <header className="sticky top-0 z-40 w-full max-w-full overflow-x-hidden border-b border-tejstitch-beige bg-[#FAF5EC]/95 backdrop-blur">
       {/* Top Launch Strip */}
       <div className="bg-tejstitch-wine text-tejstitch-cream text-xs py-1.5 px-3 sm:px-4">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 min-w-0">
           <span className="inline-flex items-center gap-1.5 font-medium min-w-0 truncate">
-            <MapPin className="w-3.5 h-3.5 text-tejstitch-rose shrink-0" />
+            <MapPin className="w-3.5 h-3.5 text-tejstitch-goldLight shrink-0" />
             <span className="truncate">{t.brand.launchCity}</span>
           </span>
           <div className="hidden sm:flex items-center gap-3 shrink-0">
-            <Link href="/partners" className="underline hover:text-tejstitch-rose">
+            <Link href="/about" className="underline hover:text-tejstitch-goldLight">
+              {t.nav.about}
+            </Link>
+            <Link href="/partners" className="underline hover:text-tejstitch-goldLight">
               {t.nav.partners}
             </Link>
-            <Link href="/faq" className="underline hover:text-tejstitch-rose">
+            <Link href="/faq" className="underline hover:text-tejstitch-goldLight">
               {t.nav.faq}
             </Link>
           </div>
         </div>
       </div>
+      <div className="zari-rule" />
 
       {/* Main Nav */}
       <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2 sm:gap-3 min-w-0">
@@ -69,7 +74,7 @@ export function SiteHeader() {
             <span className="font-editorial text-base sm:text-xl xl:text-2xl font-bold tracking-tight text-tejstitch-wine block leading-none">
               {t.brand.name}
             </span>
-            <span className="hidden 2xl:block text-[11px] text-stone-600 mt-0.5">Guntur • Andhra Pradesh</span>
+            <span className="hidden 2xl:block text-[11px] text-stone-600 mt-0.5">{t.common.cityRegionTag}</span>
           </div>
         </Link>
 

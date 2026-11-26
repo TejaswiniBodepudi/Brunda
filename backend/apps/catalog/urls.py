@@ -1,9 +1,12 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 from .views import (
+    BoutiqueDetailView,
     BoutiqueDiscoveryListView,
     BoutiqueProductManageViewSet,
     CartItemViewSet,
+    CatalogFacetsView,
+    ProductDetailView,
     ProductListView,
     ServiceCategoryListView,
     TailorDiscoveryListView,
@@ -21,6 +24,9 @@ urlpatterns = [
     path("categories/", ServiceCategoryListView.as_view(), name="catalog-categories"),
     path("tailors/", TailorDiscoveryListView.as_view(), name="catalog-tailors"),
     path("boutiques/", BoutiqueDiscoveryListView.as_view(), name="catalog-boutiques"),
+    path("boutiques/<uuid:pk>/", BoutiqueDetailView.as_view(), name="catalog-boutique-detail"),
     path("products/", ProductListView.as_view(), name="catalog-products"),
+    path("products/<uuid:pk>/", ProductDetailView.as_view(), name="catalog-product-detail"),
+    path("facets/", CatalogFacetsView.as_view(), name="catalog-facets"),
     path("", include(router.urls)),
 ]

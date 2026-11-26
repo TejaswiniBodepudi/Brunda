@@ -19,7 +19,7 @@ import {
   User,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth/AuthContext';
-import { useI18n } from '@/lib/i18n';
+import { formatDateLocalized, translateOrderStatus, useI18n } from '@/lib/i18n';
 import { useCart } from '@/lib/cart/CartContext';
 import {
   AddressItem,
@@ -159,11 +159,11 @@ function CustomerDashboardInner() {
       if (meas[0] && !sMeasurementId) setSMeasurementId(meas[0].id);
       if (addrs[0] && !sAddressId) setSAddressId(addrs[0].id);
     } catch {
-      setError('Could not load customer dashboard data.');
+      setError(locale === 'te' ? 'కస్టమర్ డాష్‌బోర్డ్ వివరాలు లోడ్ కాలేదు.' : 'Could not load customer dashboard data.');
     } finally {
       setLoading(false);
     }
-  }, [sTailorId, sMeasurementId, sAddressId]);
+  }, [sTailorId, sMeasurementId, sAddressId, locale]);
 
   useEffect(() => {
     loadAll();
@@ -186,11 +186,11 @@ function CustomerDashboardInner() {
         value: Number(mValues[f.key]).toFixed(2),
       }));
     if (parsedValues.length === 0) {
-      showNotice('Enter at least one positive measurement value.');
+      showNotice(locale === 'te' ? 'కనీసం ఒక సరైన కొలత విలువను నమోదు చేయండి.' : 'Enter at least one positive measurement value.');
       return;
     }
     await createMeasurementProfile({
-      profile_name: mName.trim() || 'My Fit',
+      profile_name: mName.trim() || (locale === 'te' ? 'నా కొలత' : 'My Fit'),
       garment_type: mGarment,
       unit: mUnit,
       capture_method: mMethod,
@@ -200,7 +200,7 @@ function CustomerDashboardInner() {
     });
     setMValues({});
     setMNotes('');
-    showNotice('Measurement profile saved securely.');
+    showNotice(locale === 'te' ? 'కొలత ప్రొఫైల్ సురక్షితంగా సేవ్ అయింది.' : 'Measurement profile saved securely.');
     await loadAll();
   };
 
@@ -215,14 +215,14 @@ function CustomerDashboardInner() {
       });
       if (attachOrderId) {
         await addOrderReferenceImage(attachOrderId, url);
-        showNotice('Reference photo attached to order.');
+        showNotice(locale === 'te' ? 'డిజైన్ ఫోటో ఆర్డర్‌కు జత చేయబడింది.' : 'Reference photo attached to order.');
         await loadAll();
       } else {
         setSRefImages((prev) => [...prev, url]);
-        showNotice('Reference design image uploaded.');
+        showNotice(locale === 'te' ? 'డిజైన్ నమూనా ఫోటో అప్‌లోడ్ అయింది.' : 'Reference design image uploaded.');
       }
     } catch {
-      showNotice('Upload failed. Use JPEG, PNG, or WEBP under 5 MB.');
+      showNotice(t.common.uploadFailed);
     } finally {
       setUploadingRef(false);
     }
@@ -231,7 +231,7 @@ function CustomerDashboardInner() {
   const handleSubmitStitchingRequest = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!sTailorId) {
-      showNotice('Please select a verified tailor.');
+      showNotice(locale === 'te' ? 'దయచేసి ధృవీకరించబడిన టైలర్‌ను ఎంచుకోండి.' : 'Please select a verified tailor.');
       return;
     }
     const chosenTailor = tailors.find((tlr) => tlr.id === sTailorId);
@@ -251,7 +251,7 @@ function CustomerDashboardInner() {
     });
     setSInstructions('');
     setSRefImages([]);
-    showNotice('Stitching request submitted! Your tailor has been notified.');
+    showNotice(locale === 'te' ? 'కుట్టు అభ్యర్థన పంపబడింది! మీ టైలర్‌కు సమాచారం అందింది.' : 'Stitching request submitted! Your tailor has been notified.');
     setActiveTab('orders');
     await loadAll();
   };
@@ -273,7 +273,7 @@ function CustomerDashboardInner() {
       is_default: addresses.length === 0,
     });
     setALine1('');
-    showNotice('Address saved.');
+    showNotice(locale === 'te' ? 'చిరునామా సేవ్ అయింది.' : 'Address saved.');
     await loadAll();
   };
 
@@ -285,7 +285,7 @@ function CustomerDashboardInner() {
       retries: 0,
     });
     await refreshUser();
-    showNotice('Profile updated.');
+    showNotice(locale === 'te' ? 'ప్రొఫైల్ నవీకరించబడింది.' : 'Profile updated.');
   };
 
   const navItems: DashboardNavItem[] = [
@@ -318,7 +318,7 @@ function CustomerDashboardInner() {
       {loading ? (
         <LoadingSkeletonGrid count={3} />
       ) : error ? (
-        <ErrorStateCard title="Dashboard Error" message={error} onRetry={loadAll} retryLabel={t.network.retry} />
+        <ErrorStateCard title={t.common.errorTitle} message={error} onRetry={loadAll} retryLabel={t.network.retry} />
       ) : (
         <>
           {/* OVERVIEW */}
@@ -390,7 +390,7 @@ function CustomerDashboardInner() {
                           </p>
                           <p className="text-xs text-stone-500">{ord.tailor_name || ord.boutique_name || 'TEJSTITCH'}</p>
                         </div>
-                        <Badge variant="wine">{ord.status.replace(/_/g, ' ')}</Badge>
+                        <Badge variant="wine">{translateOrderStatus(ord.status, locale)}</Badge>
                       </div>
                     ))
                   )}
@@ -415,10 +415,10 @@ function CustomerDashboardInner() {
                         <div>
                           <p className="font-bold text-sm text-tejstitch-charcoal">{m.profile_name}</p>
                           <p className="text-xs text-stone-500">
-                            {m.garment_type} • {m.values.length} measurements ({m.unit})
+                            {m.garment_type} • {m.values.length} {locale === 'te' ? 'కొలతలు' : 'measurements'} ({m.unit})
                           </p>
                         </div>
-                        <Badge variant="beige">{m.capture_method}</Badge>
+                        <Badge variant="beige">{translateOrderStatus(m.capture_method, locale)}</Badge>
                       </div>
                     ))
                   )}
@@ -440,6 +440,24 @@ function CustomerDashboardInner() {
                     : 'Choose a garment type, verified tailor, saved measurements, and optional reference photo.'}
                 </p>
               </div>
+
+              <Card className="p-4 handloom-surface border-tejstitch-gold/40 flex flex-wrap items-center justify-between gap-3">
+                <div className="text-xs sm:text-sm text-tejstitch-charcoal">
+                  <strong className="text-tejstitch-wine block">
+                    {locale === 'te' ? 'బ్లౌజ్ & అవుట్‌ఫిట్ డిజైన్ స్టూడియో' : 'Prefer Visual Blouse / Outfit Selection?'}
+                  </strong>
+                  <span>
+                    {locale === 'te'
+                      ? 'నెక్, స్లీవ్, బ్యాక్ డిజైన్ మరియు మగ్గం వర్క్ దృశ్యమానంగా ఎంచుకోండి.'
+                      : 'Choose necklines, sleeve lengths, back styles, embroidery & fabrics visually.'}
+                  </span>
+                </div>
+                <Link href="/studios?tab=blouse">
+                  <Button variant="secondary" size="sm" className="bg-white border-tejstitch-gold/50 text-tejstitch-wine">
+                    {locale === 'te' ? 'స్టూడియో తెరవండి' : 'Launch Craft Studio'}
+                  </Button>
+                </Link>
+              </Card>
 
               <Card className="p-6 bg-white">
                 <form onSubmit={handleSubmitStitchingRequest} className="space-y-4">
@@ -586,8 +604,8 @@ function CustomerDashboardInner() {
               <h2 className="font-editorial text-2xl font-bold text-tejstitch-wine">{t.dashboards.myOrders}</h2>
               {orders.length === 0 ? (
                 <EmptyStateCard
-                  title="No stitching orders yet"
-                  body="Place a custom stitching request to track quotations and progress here."
+                  title={locale === 'te' ? 'ఇంకా ఆర్డర్లు లేవు' : 'No stitching orders yet'}
+                  body={locale === 'te' ? 'కొటేషన్లు మరియు ఆర్డర్ స్థితిని ఇక్కడ ట్రాక్ చేయడానికి కస్టమ్ కుట్టు అభ్యర్థనను పంపండి.' : 'Place a custom stitching request to track quotations and progress here.'}
                   actionLabel={t.dashboards.newStitchingRequest}
                   onAction={() => setActiveTab('stitch')}
                 />
@@ -599,21 +617,36 @@ function CustomerDashboardInner() {
                         <div>
                           <div className="flex items-center gap-2">
                             <span className="font-editorial text-xl font-bold text-tejstitch-wine">{ord.order_number}</span>
-                            <Badge variant="wine">{ord.status.replace(/_/g, ' ')}</Badge>
+                            <Badge variant="wine">{translateOrderStatus(ord.status, locale)}</Badge>
                           </div>
                           <p className="text-sm text-stone-600 mt-1">
-                            {ord.garment_type || ord.items[0]?.item_title} • Tailor: {ord.tailor_name || ord.boutique_name || 'Assigned'}
+                            {ord.garment_type || ord.items[0]?.item_title} • {locale === 'te' ? 'టైలర్ / బొటిక్' : 'Tailor'}:{' '}
+                            {ord.tailor_name || ord.boutique_name || (locale === 'te' ? 'కేటాయించబడింది' : 'Assigned')}
                           </p>
                           {ord.measurement_profile_summary && (
                             <p className="text-xs text-stone-500 mt-0.5">
-                              Measurements: {ord.measurement_profile_summary.profile_name} ({ord.measurement_profile_summary.garment_type})
+                              {locale === 'te' ? 'కొలతలు' : 'Measurements'}: {ord.measurement_profile_summary.profile_name} ({ord.measurement_profile_summary.garment_type})
                             </p>
                           )}
+                          {ord.items?.[0]?.customization_spec &&
+                            Object.keys(ord.items[0].customization_spec).length > 0 && (
+                              <div className="flex flex-wrap gap-1.5 mt-2">
+                                {Object.entries(ord.items[0].customization_spec)
+                                  .filter(([k, val]) => k !== 'studio' && k !== 'inline_measurements' && val)
+                                  .map(([k, val]) => (
+                                    <Badge key={k} variant="gold">
+                                      {k.replace(/_/g, ' ')}: {String(val)}
+                                    </Badge>
+                                  ))}
+                              </div>
+                            )}
                         </div>
                         <div className="text-right">
                           <p className="text-xl font-bold text-tejstitch-charcoal">₹{ord.quoted_amount_inr || ord.total_inr}</p>
                           {ord.estimated_due_date && (
-                            <p className="text-xs text-stone-500">Est. Due: {ord.estimated_due_date}</p>
+                            <p className="text-xs text-stone-500">
+                              {locale === 'te' ? 'అంచనా తేదీ' : 'Est. Due'}: {ord.estimated_due_date}
+                            </p>
                           )}
                         </div>
                       </div>
@@ -622,7 +655,7 @@ function CustomerDashboardInner() {
                         <div className="rounded-xl bg-tejstitch-cream border border-tejstitch-rose p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                           <div>
                             <p className="font-bold text-sm text-tejstitch-wine">
-                              Tailor Quotation: ₹{ord.quoted_amount_inr}
+                              {locale === 'te' ? 'టైలర్ కొటేషన్' : 'Tailor Quotation'}: ₹{ord.quoted_amount_inr}
                             </p>
                             {ord.quotation_notes && <p className="text-xs text-stone-600">{ord.quotation_notes}</p>}
                           </div>
@@ -631,36 +664,40 @@ function CustomerDashboardInner() {
                               size="sm"
                               onClick={() =>
                                 setConfirmAction({
-                                  title: 'Approve Quotation?',
-                                  description: `Confirm ₹${ord.quoted_amount_inr} for order ${ord.order_number}?`,
+                                  title: locale === 'te' ? 'కొటేషన్ ఆమోదించాలా?' : 'Approve Quotation?',
+                                  description: locale === 'te'
+                                    ? `${ord.order_number} ఆర్డర్ కోసం ₹${ord.quoted_amount_inr} ధృవీకరించాలా?`
+                                    : `Confirm ₹${ord.quoted_amount_inr} for order ${ord.order_number}?`,
                                   onConfirm: async () => {
                                     await respondToQuotation(ord.id, 'approve');
                                     setConfirmAction(null);
-                                    showNotice('Quotation approved!');
+                                    showNotice(locale === 'te' ? 'కొటేషన్ ఆమోదించబడింది.' : 'Quotation approved.');
                                     await loadAll();
                                   },
                                 })
                               }
                             >
-                              Approve ₹{ord.quoted_amount_inr}
+                              {locale === 'te' ? `₹${ord.quoted_amount_inr} ఆమోదించండి` : `Approve ₹${ord.quoted_amount_inr}`}
                             </Button>
                             <Button
                               size="sm"
                               variant="outline"
                               onClick={() =>
                                 setConfirmAction({
-                                  title: 'Decline Quotation?',
-                                  description: `Decline quotation and cancel order ${ord.order_number}?`,
+                                  title: locale === 'te' ? 'కొటేషన్ తిరస్కరించాలా?' : 'Decline Quotation?',
+                                  description: locale === 'te'
+                                    ? `${ord.order_number} ఆర్డర్ కొటేషన్‌ను తిరస్కరించి రద్దు చేయాలా?`
+                                    : `Decline quotation and cancel order ${ord.order_number}?`,
                                   onConfirm: async () => {
                                     await respondToQuotation(ord.id, 'reject');
                                     setConfirmAction(null);
-                                    showNotice('Quotation declined.');
+                                    showNotice(locale === 'te' ? 'కొటేషన్ తిరస్కరించబడింది.' : 'Quotation declined.');
                                     await loadAll();
                                   },
                                 })
                               }
                             >
-                              Decline
+                              {locale === 'te' ? 'తిరస్కరించండి' : 'Decline'}
                             </Button>
                           </div>
                         </div>
@@ -671,7 +708,7 @@ function CustomerDashboardInner() {
                         <div className="border-t border-tejstitch-beige pt-3 flex flex-wrap gap-2">
                           {ord.status_history.map((h) => (
                             <span key={h.id} className="text-xs rounded-lg bg-stone-100 px-2.5 py-1 text-stone-700">
-                              {h.to_status.replace(/_/g, ' ')} • {new Date(h.created_at).toLocaleDateString()}
+                              {translateOrderStatus(h.to_status, locale)} • {formatDateLocalized(h.created_at, locale)}
                             </span>
                           ))}
                         </div>
@@ -684,18 +721,18 @@ function CustomerDashboardInner() {
                             variant="outline"
                             onClick={() =>
                               setConfirmAction({
-                                title: 'Cancel Order?',
-                                description: `Cancel order ${ord.order_number}?`,
+                                title: locale === 'te' ? 'ఆర్డర్ రద్దు చేయాలా?' : 'Cancel Order?',
+                                description: locale === 'te' ? `${ord.order_number} ఆర్డర్‌ను రద్దు చేయాలా?` : `Cancel order ${ord.order_number}?`,
                                 onConfirm: async () => {
                                   await transitionOrderStatus(ord.id, 'cancelled', 'Cancelled by customer');
                                   setConfirmAction(null);
-                                  showNotice('Order cancelled.');
+                                  showNotice(locale === 'te' ? 'ఆర్డర్ రద్దు చేయబడింది.' : 'Order cancelled.');
                                   await loadAll();
                                 },
                               })
                             }
                           >
-                            Cancel Order
+                            {locale === 'te' ? 'ఆర్డర్ రద్దు చేయండి' : 'Cancel Order'}
                           </Button>
                         )}
                         {['pending_payment', 'payment_failed'].includes(ord.status) && (
@@ -705,12 +742,16 @@ function CustomerDashboardInner() {
                               const res = await initiateOrderPayment(ord.id);
                               showNotice(
                                 res.integration_mode === 'unconfigured'
-                                  ? res.note || 'Razorpay test keys not configured on Django.'
-                                  : `Payment order ${res.checkout?.razorpay_order_id} ready — open Checkout.`
+                                  ? locale === 'te'
+                                    ? 'ఆన్‌లైన్ చెల్లింపు ప్రస్తుతం సిద్ధంగా లేదు. ఆర్డర్ నిర్ధారణ తర్వాత నేరుగా చెల్లించవచ్చు.'
+                                    : res.note || 'Online checkout is not enabled in this environment yet.'
+                                  : locale === 'te'
+                                    ? `చెల్లింపు సిద్ధమైంది (${res.checkout?.razorpay_order_id}) — చెక్అవుట్ తెరవండి.`
+                                    : `Payment order ${res.checkout?.razorpay_order_id} ready — open Checkout.`
                               );
                             }}
                           >
-                            Retry Payment Check
+                            {locale === 'te' ? 'చెల్లింపు మళ్లీ ప్రయత్నించండి' : 'Retry Payment Check'}
                           </Button>
                         )}
                         {ord.payments?.some((p) => p.status === 'paid') && (!ord.refunds || ord.refunds.length === 0) && (
@@ -719,18 +760,20 @@ function CustomerDashboardInner() {
                             variant="secondary"
                             onClick={() =>
                               setConfirmAction({
-                                title: 'Request Refund?',
-                                description: `Submit a refund request for order ${ord.order_number} (₹${ord.total_inr})?`,
+                                title: locale === 'te' ? 'రీఫండ్ అభ్యర్థించాలా?' : 'Request Refund?',
+                                description: locale === 'te'
+                                  ? `${ord.order_number} ఆర్డర్ (₹${ord.total_inr}) కోసం రీఫండ్ అభ్యర్థన పంపాలా?`
+                                  : `Submit a refund request for order ${ord.order_number} (₹${ord.total_inr})?`,
                                 onConfirm: async () => {
                                   await requestOrderRefund(ord.id, 'Customer requested refund from dashboard');
                                   setConfirmAction(null);
-                                  showNotice('Refund request submitted for admin review.');
+                                  showNotice(locale === 'te' ? 'రీఫండ్ అభ్యర్థన సమీక్ష కోసం పంపబడింది.' : 'Refund request submitted for admin review.');
                                   await loadAll();
                                 },
                               })
                             }
                           >
-                            Request Refund
+                            {locale === 'te' ? 'రీఫండ్ కోరండి' : 'Request Refund'}
                           </Button>
                         )}
                         {ord.status === 'delivered' && (
@@ -738,11 +781,11 @@ function CustomerDashboardInner() {
                             size="sm"
                             onClick={async () => {
                               await transitionOrderStatus(ord.id, 'completed', 'Customer confirmed delivery');
-                              showNotice('Order marked completed!');
+                              showNotice(locale === 'te' ? 'ఆర్డర్ పూర్తయినట్లు గుర్తించబడింది!' : 'Order marked completed!');
                               await loadAll();
                             }}
                           >
-                            Confirm Delivery Received
+                            {locale === 'te' ? 'డెలివరీ అందినట్లు నిర్ధారించండి' : 'Confirm Delivery Received'}
                           </Button>
                         )}
                       </div>
@@ -795,49 +838,51 @@ function CustomerDashboardInner() {
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 <Card className="lg:col-span-5 p-6 bg-white space-y-4">
-                  <h3 className="font-editorial text-xl font-bold text-tejstitch-charcoal">Add Measurement Profile</h3>
+                  <h3 className="font-editorial text-xl font-bold text-tejstitch-charcoal">
+                    {locale === 'te' ? 'కొత్త కొలత ప్రొఫైల్ జోడించండి' : 'Add Measurement Profile'}
+                  </h3>
                   <form onSubmit={handleSaveMeasurement} className="space-y-3.5">
                     <Input
-                      label="Profile Name (e.g. My Blouse Fit, Mother, Sister)"
+                      label={locale === 'te' ? 'ప్రొఫైల్ పేరు (ఉదా: నా బ్లౌజ్, అమ్మ, చెల్లి)' : 'Profile Name (e.g. My Blouse Fit, Mother, Sister)'}
                       value={mName}
                       onChange={(e) => setMName(e.target.value)}
                     />
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-sm font-semibold mb-1">Garment</label>
+                        <label className="block text-sm font-semibold mb-1">{locale === 'te' ? 'వస్త్ర రకం' : 'Garment'}</label>
                         <select
                           value={mGarment}
                           onChange={(e) => setMGarment(e.target.value as 'Blouse' | 'Kurti' | 'Lehenga')}
                           className="w-full min-h-[44px] rounded-xl border border-tejstitch-beige px-3 text-sm"
                         >
-                          <option value="Blouse">Blouse</option>
-                          <option value="Kurti">Kurti</option>
-                          <option value="Lehenga">Lehenga</option>
+                          <option value="Blouse">{locale === 'te' ? 'బ్లౌజ్' : 'Blouse'}</option>
+                          <option value="Kurti">{locale === 'te' ? 'కుర్తీ' : 'Kurti'}</option>
+                          <option value="Lehenga">{locale === 'te' ? 'లెహంగా' : 'Lehenga'}</option>
                         </select>
                       </div>
                       <div>
-                        <label className="block text-sm font-semibold mb-1">Unit</label>
+                        <label className="block text-sm font-semibold mb-1">{locale === 'te' ? 'కొలత యూనిట్' : 'Unit'}</label>
                         <select
                           value={mUnit}
                           onChange={(e) => setMUnit(e.target.value as 'inches' | 'cm')}
                           className="w-full min-h-[44px] rounded-xl border border-tejstitch-beige px-3 text-sm"
                         >
-                          <option value="inches">Inches</option>
-                          <option value="cm">Centimeters (cm)</option>
+                          <option value="inches">{locale === 'te' ? 'అంగుళాలు (Inches)' : 'Inches'}</option>
+                          <option value="cm">{locale === 'te' ? 'సెంటీమీటర్లు (cm)' : 'Centimeters (cm)'}</option>
                         </select>
                       </div>
                     </div>
 
                     <div>
-                      <label className="block text-sm font-semibold mb-1">How measured?</label>
+                      <label className="block text-sm font-semibold mb-1">{locale === 'te' ? 'ఎలా కొలిచారు?' : 'How measured?'}</label>
                       <select
                         value={mMethod}
                         onChange={(e) => setMMethod(e.target.value as 'self' | 'sample_garment' | 'home_assisted')}
                         className="w-full min-h-[44px] rounded-xl border border-tejstitch-beige px-3 text-sm"
                       >
-                        <option value="self">Self Measured (Tape)</option>
-                        <option value="sample_garment">Measured from Sample Garment</option>
-                        <option value="home_assisted">Home Measurement Assistance</option>
+                        <option value="self">{locale === 'te' ? 'స్వయంగా కొలిచినది (టేప్)' : 'Self Measured (Tape)'}</option>
+                        <option value="sample_garment">{locale === 'te' ? 'శాంపిల్ డ్రెస్ నుండి' : 'Measured from Sample Garment'}</option>
+                        <option value="home_assisted">{locale === 'te' ? 'ఇంటి వద్ద కొలత సహాయం' : 'Home Measurement Assistance'}</option>
                       </select>
                     </div>
 
@@ -845,31 +890,49 @@ function CustomerDashboardInner() {
                       {(GARMENT_TEMPLATES[mGarment] || []).map((f) => (
                         <Input
                           key={f.key}
-                          label={`${locale === 'te' ? f.te : f.en} (${mUnit})`}
+                          label={`${locale === 'te' ? f.te : f.en} (${mUnit === 'inches' && locale === 'te' ? 'అం.' : mUnit})`}
                           type="number"
                           step="0.25"
-                          placeholder="e.g. 34.5"
+                          placeholder={locale === 'te' ? 'ఉదా: 34.5' : 'e.g. 34.5'}
                           value={mValues[f.key] || ''}
                           onChange={(e) => setMValues((prev) => ({ ...prev, [f.key]: e.target.value }))}
                         />
                       ))}
                     </div>
 
-                    <Input label="Fit Notes (Optional)" value={mNotes} onChange={(e) => setMNotes(e.target.value)} />
+                    <Input
+                      label={locale === 'te' ? 'ఫిట్ సూచనలు (ఐచ్ఛికం)' : 'Fit Notes (Optional)'}
+                      value={mNotes}
+                      onChange={(e) => setMNotes(e.target.value)}
+                    />
                     <Button type="submit" className="w-full">
                       <Plus className="w-4 h-4" />
-                      Save Measurement Profile
+                      {locale === 'te' ? 'కొలత ప్రొఫైల్ సేవ్ చేయండి' : 'Save Measurement Profile'}
                     </Button>
                   </form>
                 </Card>
 
                 <div className="lg:col-span-7 space-y-4">
                   <Card className="p-5 bg-tejstitch-beige/45 border-tejstitch-rose/40 space-y-2">
-                    <h3 className="font-bold text-sm text-tejstitch-wine">Measurement Guide (కొలతల సూచనలు)</h3>
+                    <h3 className="font-bold text-sm text-tejstitch-wine">
+                      {locale === 'te' ? 'కొలతల సూచనలు' : 'Measurement Guide'}
+                    </h3>
                     <ul className="text-xs text-stone-700 space-y-1 list-disc pl-4">
-                      <li>Keep measuring tape snug but not tight around the fullest part of bust/chest.</li>
-                      <li>Measure shoulder width from left shoulder bone edge to right edge across the back.</li>
-                      <li>Not sure? Choose &ldquo;Sample Garment&rdquo; or request home assistance in Guntur.</li>
+                      <li>
+                        {locale === 'te'
+                          ? 'ఛాతీ చుట్టూ టేప్‌ను మరీ బిగుతుగా కాకుండా సమాంతరంగా పట్టుకుని కొలవండి.'
+                          : 'Keep measuring tape snug but not tight around the fullest part of bust/chest.'}
+                      </li>
+                      <li>
+                        {locale === 'te'
+                          ? 'వెనుక భాగంలో ఎడమ భుజం నుండి కుడి భుజం అంచు వరకు వెడల్పును కొలవండి.'
+                          : 'Measure shoulder width from left shoulder bone edge to right edge across the back.'}
+                      </li>
+                      <li>
+                        {locale === 'te'
+                          ? 'ఖచ్చితంగా తెలియకపోతే "శాంపిల్ డ్రెస్" లేదా గుంటూరులో ఇంటి వద్ద కొలత సహాయాన్ని ఎంచుకోండి.'
+                          : 'Not sure? Choose "Sample Garment" or request home assistance in Guntur.'}
+                      </li>
                     </ul>
                   </Card>
 
@@ -879,15 +942,15 @@ function CustomerDashboardInner() {
                         <div>
                           <h3 className="font-editorial text-lg font-bold text-tejstitch-charcoal">{m.profile_name}</h3>
                           <p className="text-xs text-stone-500">
-                            {m.garment_type} • {m.unit} • {m.capture_method}
+                            {m.garment_type} • {m.unit} • {translateOrderStatus(m.capture_method, locale)}
                           </p>
                         </div>
                         <button
                           type="button"
-                          aria-label={`Delete ${m.profile_name}`}
+                          aria-label={`${t.common.delete} ${m.profile_name}`}
                           onClick={async () => {
                             await deleteMeasurementProfile(m.id);
-                            showNotice('Measurement profile deleted.');
+                            showNotice(locale === 'te' ? 'కొలత ప్రొఫైల్ తొలగించబడింది.' : 'Measurement profile deleted.');
                             await loadAll();
                           }}
                           className="p-2 text-stone-400 hover:text-red-700"
@@ -916,13 +979,22 @@ function CustomerDashboardInner() {
           {activeTab === 'addresses' && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               <Card className="lg:col-span-5 p-6 bg-white space-y-4">
-                <h2 className="font-editorial text-xl font-bold text-tejstitch-wine">Add Address</h2>
+                <h2 className="font-editorial text-xl font-bold text-tejstitch-wine">
+                  {locale === 'te' ? 'కొత్త చిరునామా జోడించండి' : 'Add Address'}
+                </h2>
                 <form onSubmit={handleAddAddress} className="space-y-3">
-                  <Input label="Label (Home, Work)" value={aLabel} onChange={(e) => setALabel(e.target.value)} />
-                  <Input label="Street / Door No." value={aLine1} onChange={(e) => setALine1(e.target.value)} placeholder="4/12 Brodipet" />
-                  <Input label="Area / Locality" value={aArea} onChange={(e) => setAArea(e.target.value)} />
-                  <Input label="Pincode" value={aPincode} onChange={(e) => setAPincode(e.target.value)} />
-                  <Button type="submit" className="w-full">Save Address</Button>
+                  <Input label={locale === 'te' ? 'పేరు (ఇల్లు, ఆఫీసు)' : 'Label (Home, Work)'} value={aLabel} onChange={(e) => setALabel(e.target.value)} />
+                  <Input
+                    label={locale === 'te' ? 'వీధి / ఇంటి నంబర్' : 'Street / Door No.'}
+                    value={aLine1}
+                    onChange={(e) => setALine1(e.target.value)}
+                    placeholder={locale === 'te' ? '4/12 బ్రాడీపేట' : '4/12 Brodipet'}
+                  />
+                  <Input label={locale === 'te' ? 'ప్రాంతం / కాలనీ' : 'Area / Locality'} value={aArea} onChange={(e) => setAArea(e.target.value)} />
+                  <Input label={locale === 'te' ? 'పిన్‌కోడ్' : 'Pincode'} value={aPincode} onChange={(e) => setAPincode(e.target.value)} />
+                  <Button type="submit" className="w-full">
+                    {locale === 'te' ? 'చిరునామా సేవ్ చేయండి' : 'Save Address'}
+                  </Button>
                 </form>
               </Card>
               <div className="lg:col-span-7 space-y-3">
@@ -935,6 +1007,7 @@ function CustomerDashboardInner() {
                     </div>
                     <button
                       type="button"
+                      aria-label={t.common.delete}
                       onClick={async () => {
                         await deleteAddress(a.id);
                         await loadAll();
@@ -957,34 +1030,38 @@ function CustomerDashboardInner() {
                 <Card className="p-6 bg-white space-y-3">
                   <h3 className="font-bold text-lg flex items-center gap-2">
                     <ShoppingBag className="w-5 h-5 text-tejstitch-wine" />
-                    Shopping Bag ({bagItems.length})
+                    {locale === 'te' ? 'షాపింగ్ బ్యాగ్' : 'Shopping Bag'} ({bagItems.length})
                   </h3>
-                  <p className="text-sm text-stone-600">Subtotal: ₹{bagSubtotal.toFixed(0)}</p>
+                  <p className="text-sm text-stone-600">
+                    {locale === 'te' ? 'సబ్‌టోటల్' : 'Subtotal'}: ₹{bagSubtotal.toFixed(0)}
+                  </p>
                   <div className="flex gap-2">
                     <Link href="/checkout">
-                      <Button variant="primary">Proceed to Checkout</Button>
+                      <Button variant="primary">{locale === 'te' ? 'చెక్అవుట్‌కు వెళ్లండి' : 'Proceed to Checkout'}</Button>
                     </Link>
                     <Link href="/boutique">
-                      <Button variant="outline">Browse Boutique</Button>
+                      <Button variant="outline">{locale === 'te' ? 'బొటిక్ చూడండి' : 'Browse Boutique'}</Button>
                     </Link>
                   </div>
                 </Card>
                 <Card className="p-6 bg-white space-y-3">
                   <h3 className="font-bold text-lg flex items-center gap-2">
                     <Heart className="w-5 h-5 text-tejstitch-wine" />
-                    Saved Wishlist ({wishlistIds.length})
+                    {locale === 'te' ? 'ఇష్టపడినవి' : 'Saved Wishlist'} ({wishlistIds.length})
                   </h3>
                   <Link href="/boutique?wishlist=1">
-                    <Button variant="secondary">View Wishlist</Button>
+                    <Button variant="secondary">{locale === 'te' ? 'విష్‌లిస్ట్ చూడండి' : 'View Wishlist'}</Button>
                   </Link>
                 </Card>
               </div>
               <Card className="p-6 bg-white space-y-3">
                 <h3 className="font-editorial text-xl font-bold text-tejstitch-wine">
-                  Payment & Refund History ({payments.length} / {refunds.length})
+                  {locale === 'te' ? 'చెల్లింపు & రీఫండ్ చరిత్ర' : 'Payment & Refund History'} ({payments.length} / {refunds.length})
                 </h3>
                 {payments.length === 0 ? (
-                  <p className="text-sm text-stone-500">No payment transactions recorded yet.</p>
+                  <p className="text-sm text-stone-500">
+                    {locale === 'te' ? 'ఇంకా చెల్లింపు లావాదేవీలు లేవు.' : 'No payment transactions recorded yet.'}
+                  </p>
                 ) : (
                   <div className="space-y-2">
                     {payments.map((p) => (
@@ -992,7 +1069,7 @@ function CustomerDashboardInner() {
                         <span className="font-bold text-tejstitch-wine">{p.order_number}</span>
                         <span>{p.provider}</span>
                         <span>₹{p.amount_inr}</span>
-                        <Badge variant={p.status === 'paid' ? 'success' : 'neutral'}>{p.status}</Badge>
+                        <Badge variant={p.status === 'paid' ? 'success' : 'neutral'}>{translateOrderStatus(p.status, locale)}</Badge>
                       </div>
                     ))}
                   </div>
@@ -1011,9 +1088,9 @@ function CustomerDashboardInner() {
                 <Card className="p-6 bg-white space-y-4">
                   <h2 className="font-editorial text-xl font-bold text-tejstitch-wine">{t.dashboards.profile}</h2>
                   <form onSubmit={handleSaveProfile} className="space-y-3">
-                    <Input label="Full Name" value={pName} onChange={(e) => setPName(e.target.value)} />
-                    <Input label="City" value={pCity} onChange={(e) => setPCity(e.target.value)} />
-                    <Button type="submit">Update Profile</Button>
+                    <Input label={locale === 'te' ? 'పూర్తి పేరు' : 'Full Name'} value={pName} onChange={(e) => setPName(e.target.value)} />
+                    <Input label={locale === 'te' ? 'నగరం' : 'City'} value={pCity} onChange={(e) => setPCity(e.target.value)} />
+                    <Button type="submit">{locale === 'te' ? 'ప్రొఫైల్ అప్‌డేట్ చేయండి' : 'Update Profile'}</Button>
                   </form>
                 </Card>
                 <Card className="p-6 bg-white space-y-3">
@@ -1021,9 +1098,13 @@ function CustomerDashboardInner() {
                     <HelpCircle className="w-5 h-5" />
                     {t.dashboards.help}
                   </h2>
-                  <p className="text-sm text-stone-600">Need help with measurements or an order in Guntur?</p>
+                  <p className="text-sm text-stone-600">
+                    {locale === 'te'
+                      ? 'గుంటూరులో కొలతలు లేదా ఆర్డర్ గురించి సహాయం కావాలా?'
+                      : 'Need help with measurements or an order in Guntur?'}
+                  </p>
                   <Link href="/contact">
-                    <Button variant="outline">Open Support Desk</Button>
+                    <Button variant="outline">{t.tailorDashboard.openSupportDesk}</Button>
                   </Link>
                 </Card>
               </div>

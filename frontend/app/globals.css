@@ -6,8 +6,12 @@
   --tejstitch-wine: #641E36;
   --tejstitch-burgundy: #842D49;
   --tejstitch-cream: #FFF9F2;
+  --tejstitch-ivory: #FAF5EC;
   --tejstitch-beige: #EDE2D5;
   --tejstitch-rose: #D9A6A6;
+  --tejstitch-gold: #B68D40;
+  --tejstitch-terracotta: #B85A3A;
+  --tejstitch-deepgreen: #1B4D3E;
   --tejstitch-charcoal: #252225;
   --tejstitch-white: #FFFFFF;
 }
@@ -22,6 +26,20 @@ body {
 
 .font-editorial {
   font-family: var(--font-editorial), var(--font-telugu), 'Playfair Display', Georgia, Cambria, serif;
+}
+
+/* Subtle cotton warp-weft texture inspired by Mangalagiri handloom (never gaudy) */
+.handloom-surface {
+  background-color: var(--tejstitch-ivory);
+  background-image:
+    repeating-linear-gradient(0deg, rgba(182, 141, 64, 0.03) 0px, rgba(182, 141, 64, 0.03) 1px, transparent 1px, transparent 6px),
+    repeating-linear-gradient(90deg, rgba(100, 30, 54, 0.025) 0px, rgba(100, 30, 54, 0.025) 1px, transparent 1px, transparent 6px);
+}
+
+/* Refined antique zari hairline border accent */
+.zari-rule {
+  height: 2px;
+  background: linear-gradient(90deg, transparent 0%, #B68D40 20%, #842D49 50%, #B68D40 80%, transparent 100%);
 }
 
 /* Accessible focus outlines */

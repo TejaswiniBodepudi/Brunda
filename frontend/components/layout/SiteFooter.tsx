@@ -22,7 +22,7 @@ export function SiteFooter() {
           <p className="text-sm text-stone-300 leading-relaxed">{t.brand.tagline}</p>
           <p className="text-xs text-tejstitch-rose flex items-center gap-1.5">
             <MapPin className="w-3.5 h-3.5 shrink-0" />
-            Brodipet & Arundalpet, Guntur, AP 522002
+            {locale === 'te' ? 'బ్రోడిపేట & అరండల్‌పేట, గుంటూరు, AP 522002' : 'Brodipet & Arundalpet, Guntur, AP 522002'}
           </p>
         </div>
 
@@ -33,22 +33,37 @@ export function SiteFooter() {
           </h3>
           <ul className="space-y-2 text-sm text-stone-300">
             <li>
-              <Link href="/tailors" className="hover:text-tejstitch-rose transition-colors">
+              <Link href="/tailors" className="hover:text-tejstitch-goldLight transition-colors">
                 {t.nav.tailors}
               </Link>
             </li>
             <li>
-              <Link href="/boutique" className="hover:text-tejstitch-rose transition-colors">
+              <Link href="/boutique" className="hover:text-tejstitch-goldLight transition-colors">
                 {t.nav.boutique}
               </Link>
             </li>
             <li>
-              <Link href="/how-it-works" className="hover:text-tejstitch-rose transition-colors">
+              <Link href="/boutiques" className="hover:text-tejstitch-goldLight transition-colors">
+                {locale === 'te' ? 'స్థానిక బొటిక్‌లు' : 'Local Boutiques'}
+              </Link>
+            </li>
+            <li>
+              <Link href="/studios" className="hover:text-tejstitch-goldLight transition-colors">
+                {t.nav.studios}
+              </Link>
+            </li>
+            <li>
+              <Link href="/fabrics" className="hover:text-tejstitch-goldLight transition-colors">
+                {t.nav.fabrics}
+              </Link>
+            </li>
+            <li>
+              <Link href="/how-it-works" className="hover:text-tejstitch-goldLight transition-colors">
                 {t.nav.howItWorks}
               </Link>
             </li>
             <li>
-              <Link href="/partners" className="hover:text-tejstitch-rose transition-colors">
+              <Link href="/partners" className="hover:text-tejstitch-goldLight transition-colors">
                 {t.nav.partners}
               </Link>
             </li>
@@ -97,7 +112,7 @@ export function SiteFooter() {
           <ul className="space-y-2.5 text-sm text-stone-300">
             <li className="flex items-center gap-2">
               <Phone className="w-4 h-4 text-tejstitch-rose shrink-0" />
-              <span>+91 863-000-0000 (Mon–Sat, 9 AM – 7 PM)</span>
+              <span>+91 863-000-0000 ({t.common.footerHours})</span>
             </li>
             <li className="flex items-center gap-2">
               <Mail className="w-4 h-4 text-tejstitch-rose shrink-0" />
@@ -105,7 +120,7 @@ export function SiteFooter() {
             </li>
             <li className="pt-2 text-xs text-stone-400">
               <Link href="/prototype" className="underline hover:text-stone-200">
-                {locale === 'te' ? 'UI ప్రోటోటైప్ ప్రివ్యూ' : 'Phase 1 Interactive UI Preview'}
+                {t.common.designPreview}
               </Link>
             </li>
           </ul>
@@ -113,7 +128,7 @@ export function SiteFooter() {
       </div>
 
       <div className="border-t border-stone-800 py-4 px-4 text-center text-xs text-stone-400">
-        © {new Date().getFullYear()} TEJSTITCH • Empowering Women Tailors & Self-Help Groups in India.
+        © {new Date().getFullYear()} TEJSTITCH • {t.common.footerCopyright}
       </div>
     </footer>
   );

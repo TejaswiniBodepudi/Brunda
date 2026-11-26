@@ -12,7 +12,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import { useI18n } from '@/lib/i18n';
+import { translateOrderStatus, useI18n } from '@/lib/i18n';
 import {
   createBoutiqueProduct,
   deleteBoutiqueProduct,
@@ -57,6 +57,8 @@ function BoutiqueDashboardInner() {
   const [pPrice, setPPrice] = useState('1450');
   const [pCompare, setPCompare] = useState('');
   const [pFabric, setPFabric] = useState('Mangalagiri Cotton');
+  const [pRegion, setPRegion] = useState('');
+  const [pOccasion, setPOccasion] = useState('Festive & Daily');
   const [pDesc, setPDesc] = useState('');
   const [pSize, setPSize] = useState('M');
   const [pColor, setPColor] = useState('Deep Wine');
@@ -93,11 +95,11 @@ function BoutiqueDashboardInner() {
       setBHours(prof.opening_hours);
       setBPhone(prof.contact_phone);
     } catch {
-      setError('Could not load Boutique dashboard.');
+      setError(locale === 'te' ? 'బొటిక్ డ్యాష్‌బోర్డ్ లోడ్ కాలేదు.' : 'Could not load Boutique dashboard.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [locale]);
 
   useEffect(() => {
     loadAll();
@@ -114,9 +116,9 @@ function BoutiqueDashboardInner() {
     try {
       const url = await uploadImageFile(file);
       setPImages((prev) => [...prev, url]);
-      showNotice('Product image uploaded.');
+      showNotice(locale === 'te' ? 'ఉత్పత్తి ఫోటో అప్‌లోడ్ అయింది.' : 'Product image uploaded.');
     } catch {
-      showNotice('Image upload failed. Use JPEG/PNG/WEBP under 5 MB.');
+      showNotice(t.common.uploadFailed);
     }
   };
 
@@ -129,6 +131,8 @@ function BoutiqueDashboardInner() {
       name_te: pNameTe,
       description: pDesc,
       fabric: pFabric,
+      regional_tradition: pRegion,
+      occasion: pOccasion,
       price_inr: pPrice,
       compare_at_price_inr: pCompare || null,
       ready_to_wear: pReady,
@@ -141,13 +145,13 @@ function BoutiqueDashboardInner() {
     setPNameTe('');
     setPDesc('');
     setPImages([]);
-    showNotice('Product created in your boutique catalogue.');
+    showNotice(locale === 'te' ? 'మీ బొటిక్ కేటలాగ్‌లో ఉత్పత్తి జోడించబడింది.' : 'Product created in your boutique catalogue.');
     await loadAll();
   };
 
   const handleToggleProductActive = async (prod: ProductItem & { is_active?: boolean }) => {
     await updateBoutiqueProduct(prod.id, { is_active: !(prod.is_active ?? true) });
-    showNotice('Product status updated.');
+    showNotice(locale === 'te' ? 'ఉత్పత్తి స్థితి నవీకరించబడింది.' : 'Product status updated.');
     await loadAll();
   };
 
@@ -159,7 +163,7 @@ function BoutiqueDashboardInner() {
       opening_hours: bHours,
       contact_phone: bPhone,
     });
-    showNotice('Boutique profile updated.');
+    showNotice(locale === 'te' ? 'బొటిక్ ప్రొఫైల్ నవీకరించబడింది.' : 'Boutique profile updated.');
     await loadAll();
   };
 
@@ -174,7 +178,7 @@ function BoutiqueDashboardInner() {
   return (
     <DashboardShell
       title={locale === 'te' ? 'బొటిక్ పార్టనర్ స్టూడియో' : 'Boutique Partner Dashboard'}
-      subtitle={profile?.business_name || 'Inventory & Orders'}
+      subtitle={profile?.business_name || (locale === 'te' ? 'ఇన్వెంటరీ & ఆర్డర్లు' : 'Inventory & Orders')}
       navItems={navItems}
       activeTab={activeTab}
       onSelectTab={setActiveTab}
@@ -189,7 +193,7 @@ function BoutiqueDashboardInner() {
       {loading ? (
         <LoadingSkeletonGrid count={3} />
       ) : error ? (
-        <ErrorStateCard title="Boutique Error" message={error} onRetry={loadAll} retryLabel={t.network.retry} />
+        <ErrorStateCard title={t.common.errorTitle} message={error} onRetry={loadAll} retryLabel={t.network.retry} />
       ) : (
         <>
           {activeTab === 'overview' && (
@@ -231,7 +235,9 @@ function BoutiqueDashboardInner() {
                   </p>
                 </div>
                 <Badge variant={overview?.verification_status === 'verified' ? 'success' : 'neutral'}>
-                  {overview?.verification_status || 'pending'}
+                  {overview?.verification_status === 'verified'
+                    ? t.tailorDashboard.verifiedBadge
+                    : t.tailorDashboard.pendingReviewBadge}
                 </Badge>
               </Card>
             </div>
@@ -267,6 +273,25 @@ function BoutiqueDashboardInner() {
                     <Input label={locale === 'te' ? 'MRP ధర (₹)' : 'MRP / Compare (₹)'} type="number" value={pCompare} onChange={(e) => setPCompare(e.target.value)} />
                   </div>
                   <Input label={locale === 'te' ? 'ఫ్యాబ్రిక్' : 'Fabric'} value={pFabric} onChange={(e) => setPFabric(e.target.value)} />
+                  <div>
+                    <label className="block text-sm font-semibold mb-1">
+                      {locale === 'te' ? 'ప్రాంతీయ వస్త్ర సంప్రదాయం (ఐచ్ఛికం)' : 'Regional Tradition (Optional)'}
+                    </label>
+                    <select
+                      value={pRegion}
+                      onChange={(e) => setPRegion(e.target.value)}
+                      className="w-full min-h-[44px] rounded-xl border border-tejstitch-beige px-3 text-sm"
+                    >
+                      <option value="">{locale === 'te' ? 'ఏదీ కాదు' : 'None / General Indian'}</option>
+                      <option value="Mangalagiri">Mangalagiri</option>
+                      <option value="Uppada">Uppada</option>
+                      <option value="Gadwal">Gadwal</option>
+                      <option value="Venkatagiri">Venkatagiri</option>
+                      <option value="Kalamkari">Kalamkari</option>
+                      <option value="Bridal & Festive">Bridal & Festive</option>
+                    </select>
+                  </div>
+                  <Input label={locale === 'te' ? 'సందర్భం (ఉదా: Festive, Bridal)' : 'Occasion'} value={pOccasion} onChange={(e) => setPOccasion(e.target.value)} />
                   <div className="grid grid-cols-3 gap-2">
                     <Input label={locale === 'te' ? 'సైజు' : 'Size'} value={pSize} onChange={(e) => setPSize(e.target.value)} />
                     <Input label={locale === 'te' ? 'రంగు' : 'Color'} value={pColor} onChange={(e) => setPColor(e.target.value)} />
@@ -341,10 +366,10 @@ function BoutiqueDashboardInner() {
                           </Button>
                           <button
                             type="button"
-                            aria-label="Delete product"
+                            aria-label={t.common.delete}
                             onClick={async () => {
                               await deleteBoutiqueProduct(prod.id);
-                              showNotice('Product deleted.');
+                              showNotice(locale === 'te' ? 'ఉత్పత్తి తొలగించబడింది.' : 'Product deleted.');
                               await loadAll();
                             }}
                             className="p-2 text-stone-400 hover:text-red-700"
@@ -399,36 +424,43 @@ function BoutiqueDashboardInner() {
 
           {activeTab === 'orders' && (
             <div className="space-y-4">
-              <h2 className="font-editorial text-2xl font-bold text-tejstitch-wine">Boutique Orders</h2>
+              <h2 className="font-editorial text-2xl font-bold text-tejstitch-wine">
+                {locale === 'te' ? 'బొటిక్ ఆర్డర్లు' : 'Boutique Orders'}
+              </h2>
               {orders.length === 0 ? (
-                <EmptyStateCard title="No boutique orders yet" body="Customer boutique orders will appear here." />
+                <EmptyStateCard
+                  title={locale === 'te' ? 'బొటిక్ ఆర్డర్లు ఇంకా లేవు' : 'No boutique orders yet'}
+                  body={locale === 'te' ? 'కస్టమర్ బొటిక్ ఆర్డర్లు ఇక్కడ కనిపిస్తాయి.' : 'Customer boutique orders will appear here.'}
+                />
               ) : (
                 orders.map((ord) => (
                   <Card key={ord.id} className="p-5 bg-white flex flex-wrap items-center justify-between gap-4">
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="font-bold text-tejstitch-wine">{ord.order_number}</span>
-                        <Badge variant="wine">{ord.status.replace(/_/g, ' ')}</Badge>
+                        <Badge variant="wine">{translateOrderStatus(ord.status, locale)}</Badge>
                       </div>
-                      <p className="text-sm text-stone-600">Customer: {ord.customer_name} • ₹{ord.total_inr}</p>
+                      <p className="text-sm text-stone-600">
+                        {locale === 'te' ? 'కస్టమర్' : 'Customer'}: {ord.customer_name} • ₹{ord.total_inr}
+                      </p>
                     </div>
                     <div className="flex flex-wrap gap-2 items-center">
                       {['pending_payment', 'payment_failed'].includes(ord.status) && (
-                        <Badge variant="neutral">Awaiting Customer Payment</Badge>
+                        <Badge variant="neutral">{locale === 'te' ? 'కస్టమర్ చెల్లింపు కోసం వేచి ఉంది' : 'Awaiting Customer Payment'}</Badge>
                       )}
                       {['placed', 'payment_confirmed', 'payment_verified'].includes(ord.status) && (
                         <Button size="sm" onClick={async () => { await transitionOrderStatus(ord.id, 'order_confirmed'); await loadAll(); }}>
-                          Confirm Order
+                          {locale === 'te' ? 'ఆర్డర్ నిర్ధారించండి' : 'Confirm Order'}
                         </Button>
                       )}
                       {['order_confirmed', 'accepted'].includes(ord.status) && (
                         <Button size="sm" variant="secondary" onClick={async () => { await transitionOrderStatus(ord.id, 'processing'); await loadAll(); }}>
-                          Start Processing
+                          {locale === 'te' ? 'ప్రాసెసింగ్ ప్రారంభించండి' : 'Start Processing'}
                         </Button>
                       )}
                       {['order_confirmed', 'accepted', 'processing'].includes(ord.status) && (
                         <Button size="sm" onClick={async () => { await transitionOrderStatus(ord.id, 'ready_for_pickup'); await loadAll(); }}>
-                          Ready for Pickup
+                          {locale === 'te' ? 'పికప్‌కు సిద్ధం' : 'Ready for Pickup'}
                         </Button>
                       )}
                     </div>
@@ -440,13 +472,15 @@ function BoutiqueDashboardInner() {
 
           {activeTab === 'profile' && (
             <Card className="max-w-2xl p-6 bg-white space-y-4">
-              <h2 className="font-editorial text-2xl font-bold text-tejstitch-wine">Boutique Profile</h2>
+              <h2 className="font-editorial text-2xl font-bold text-tejstitch-wine">
+                {locale === 'te' ? 'బొటిక్ ప్రొఫైల్' : 'Boutique Profile'}
+              </h2>
               <form onSubmit={handleSaveProfile} className="space-y-3">
-                <Input label="Business Name" value={bName} onChange={(e) => setBName(e.target.value)} />
-                <Input label="Store Address" value={bAddr} onChange={(e) => setBAddr(e.target.value)} />
-                <Input label="Opening Hours" value={bHours} onChange={(e) => setBHours(e.target.value)} />
-                <Input label="Contact Phone" value={bPhone} onChange={(e) => setBPhone(e.target.value)} />
-                <Button type="submit">Save Boutique Details</Button>
+                <Input label={locale === 'te' ? 'వ్యాపార పేరు' : 'Business Name'} value={bName} onChange={(e) => setBName(e.target.value)} />
+                <Input label={locale === 'te' ? 'దుకాణం చిరునామా' : 'Store Address'} value={bAddr} onChange={(e) => setBAddr(e.target.value)} />
+                <Input label={locale === 'te' ? 'పని సమయాలు' : 'Opening Hours'} value={bHours} onChange={(e) => setBHours(e.target.value)} />
+                <Input label={locale === 'te' ? 'సంప్రదింపు ఫోన్' : 'Contact Phone'} value={bPhone} onChange={(e) => setBPhone(e.target.value)} />
+                <Button type="submit">{locale === 'te' ? 'బొటిక్ వివరాలను సేవ్ చేయండి' : 'Save Boutique Details'}</Button>
               </form>
             </Card>
           )}

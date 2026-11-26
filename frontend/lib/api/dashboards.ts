@@ -133,6 +133,7 @@ export interface OrderRecord {
     quantity: number;
     unit_price_inr: string;
     line_total_inr: string;
+    customization_spec?: Record<string, string | string[] | number | boolean | null>;
   }>;
   status_history: OrderHistoryEvent[];
   created_at: string;
@@ -426,7 +427,13 @@ export async function createStitchingOrder(payload: {
   scheduled_pickup_slot?: string;
   customer_instructions?: string;
   reference_image_urls?: string[];
-  items: Array<{ tailor_service?: string; item_title: string; quantity: number; unit_price_inr: string }>;
+  items: Array<{
+    tailor_service?: string;
+    item_title: string;
+    quantity: number;
+    unit_price_inr: string;
+    customization_spec?: Record<string, unknown>;
+  }>;
 }) {
   return apiRequest<OrderRecord>('/orders/', {
     method: 'POST',

@@ -79,26 +79,26 @@ export default function TailorDetailPage() {
         ) : (
           <>
             {/* Profile Hero */}
-            <Card className="p-6 sm:p-8 grid grid-cols-1 md:grid-cols-12 gap-6 items-center bg-white">
-              <div className="md:col-span-4 h-64 rounded-2xl overflow-hidden bg-tejstitch-beige">
+            <Card className="p-6 sm:p-8 grid grid-cols-1 md:grid-cols-12 gap-6 items-center handloom-surface border-tejstitch-gold/40">
+              <div className="md:col-span-4 h-72 rounded-2xl overflow-hidden bg-tejstitch-beige border border-white shadow-sm">
                 <SafeImage
                   src={tailor.avatar_url || tailor.portfolio_images?.[0]}
                   alt={tailor.display_name}
                   priority
-                  className="w-full h-full"
+                  className="w-full h-full object-top"
                 />
               </div>
 
               <div className="md:col-span-8 space-y-4">
                 <div className="flex flex-wrap gap-2">
                   {tailor.verification_status === 'verified' && (
-                    <Badge variant="success">
+                    <Badge variant="deepgreen">
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       {t.tailorsPage.verifiedBadge}
                     </Badge>
                   )}
                   {tailor.shg_name && (
-                    <Badge variant="wine">
+                    <Badge variant="gold">
                       <Users className="w-3.5 h-3.5" />
                       {locale === 'te' && tailor.shg_name_te ? tailor.shg_name_te : tailor.shg_name}
                     </Badge>
@@ -111,7 +111,7 @@ export default function TailorDetailPage() {
 
                 <p className="text-sm text-stone-600 flex flex-wrap items-center gap-4">
                   <span className="inline-flex items-center gap-1">
-                    <MapPin className="w-4 h-4 text-tejstitch-burgundy" />
+                    <MapPin className="w-4 h-4 text-tejstitch-terracotta" />
                     {tailor.service_area}, {tailor.city}
                   </span>
                   <span className="inline-flex items-center gap-1 font-bold text-tejstitch-charcoal">
@@ -129,15 +129,15 @@ export default function TailorDetailPage() {
                 </p>
 
                 <div className="flex flex-wrap gap-3 pt-2">
-                  <Link href="/dashboard">
+                  <Link href={`/studios?tab=blouse&tailor=${tailor.id}`}>
                     <Button variant="primary" size="lg">
                       <Scissors className="w-5 h-5" />
-                      {locale === 'te' ? 'ఈ టైలర్‌తో కుట్టించుకోండి' : 'Stitch with This Tailor'}
+                      {locale === 'te' ? 'బ్లౌజ్ / డ్రెస్ డిజైన్ పంపండి' : 'Design Blouse / Outfit with Tailor'}
                     </Button>
                   </Link>
-                  <Link href="/contact">
+                  <Link href="/dashboard">
                     <Button variant="outline" size="lg">
-                      {t.quickActions.needHelp}
+                      {locale === 'te' ? 'డాష్‌బోర్డ్‌లో ఆర్డర్ చేయండి' : 'Order via Dashboard'}
                     </Button>
                   </Link>
                 </div>
@@ -196,22 +196,23 @@ export default function TailorDetailPage() {
               </section>
             )}
 
-            {/* Honest Reviews Empty State */}
+            {/* Honest Reviews Aggregate Summary */}
             <section className="space-y-4">
               <h2 className="font-editorial text-2xl font-bold text-tejstitch-wine">
-                {locale === 'te' ? 'కస్టమర్ రివ్యూలు' : 'Customer Reviews'}
+                {locale === 'te' ? 'కస్టమర్ రేటింగ్ సారాంశం' : 'Verified Rating Summary'}
               </h2>
               <Card className="p-6 bg-white flex items-start gap-3">
                 <MessageSquare className="w-5 h-5 text-tejstitch-wine shrink-0 mt-0.5" />
                 <div className="space-y-1">
                   <p className="font-semibold text-sm text-tejstitch-charcoal">
                     {locale === 'te'
-                      ? 'కస్టమర్ రివ్యూల API దశ 4లో కనెక్ట్ చేయబడుతుంది'
-                      : 'Verified customer reviews endpoint awaiting Phase 4 backend support'}
+                      ? `${Number(tailor.rating_avg || 0).toFixed(1)}★ రేటింగ్ (${tailor.reviews_count} రివ్యూలు • ${tailor.completed_orders_count} పూర్తి చేసిన ఆర్డర్లు)`
+                      : `${Number(tailor.rating_avg || 0).toFixed(1)}★ aggregate rating across ${tailor.reviews_count} recorded reviews (${tailor.completed_orders_count} completed orders)`}
                   </p>
                   <p className="text-xs text-stone-600">
-                    Aggregate rating ({Number(tailor.rating_avg || 0).toFixed(1)}★ across {tailor.reviews_count} reviews)
-                    is loaded from Django; individual review listing (`/api/v1/catalog/reviews/`) will be added in Phase 4.
+                    {locale === 'te'
+                      ? 'విడివిడి కస్టమర్ వ్యాఖ్యలు త్వరలో ప్రదర్శించబడతాయి. అన్ని సంఖ్యలు నేరుగా సర్వర్ నుండి వస్తాయి.'
+                      : 'Metrics reflect real verified records on TEJSTITCH; detailed written review threads appear once customers submit written feedback.'}
                   </p>
                 </div>
               </Card>

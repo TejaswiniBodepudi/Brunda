@@ -9,13 +9,18 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        // Official TEJSTITCH Phase 1 Brand Palette
+        // Official TEJSTITCH Indian Boutique Palette (preserving all Phase 1 tokens)
         tejstitch: {
           wine: '#641E36',
           burgundy: '#842D49',
           cream: '#FFF9F2',
+          ivory: '#FAF5EC',
           beige: '#EDE2D5',
           rose: '#D9A6A6',
+          gold: '#B68D40',
+          goldLight: '#F6EEDB',
+          terracotta: '#B85A3A',
+          deepgreen: '#1B4D3E',
           charcoal: '#252225',
           white: '#FFFFFF',
         },

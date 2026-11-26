@@ -96,14 +96,22 @@ export interface ProductItem {
   id: string;
   boutique: string;
   boutique_name: string;
+  boutique_city?: string;
+  boutique_state?: string;
+  boutique_verified?: boolean;
   category: string;
   category_name: string;
+  category_name_te?: string;
+  category_slug?: string;
   name: string;
   name_te: string;
   slug: string;
   description: string;
   fabric: string;
   craft_style: string;
+  regional_tradition?: string;
+  occasion?: string;
+  is_handloom_verified?: boolean;
   price_inr: string;
   compare_at_price_inr: string | null;
   ready_to_wear: boolean;
@@ -164,9 +172,14 @@ export async function fetchTailors(params?: {
   return unpackList(res);
 }
 
-export async function fetchBoutiques(params?: { city?: string; search?: string }): Promise<BoutiqueItem[]> {
+export async function fetchBoutiques(params?: {
+  city?: string;
+  state?: string;
+  search?: string;
+}): Promise<BoutiqueItem[]> {
   const query = new URLSearchParams();
   if (params?.city) query.set('city', params.city);
+  if (params?.state) query.set('state', params.state);
   if (params?.search) query.set('search', params.search);
   const qs = query.toString();
   const res = await apiRequest<PaginatedResponse<BoutiqueItem> | BoutiqueItem[]>(
@@ -176,21 +189,64 @@ export async function fetchBoutiques(params?: { city?: string; search?: string }
   return unpackList(res);
 }
 
+export async function fetchBoutiqueDetail(id: string): Promise<BoutiqueItem> {
+  return apiRequest<BoutiqueItem>(`/catalog/boutiques/${id}/`, { skipAuth: true });
+}
+
+export interface CatalogFacets {
+  fabrics: string[];
+  occasions: string[];
+  cities: string[];
+  traditions: string[];
+  sizes: string[];
+  colors: Array<{ name: string; hex: string }>;
+  min_price_inr: string;
+  max_price_inr: string;
+}
+
+export async function fetchCatalogFacets(): Promise<CatalogFacets> {
+  return apiRequest<CatalogFacets>('/catalog/facets/', { skipAuth: true });
+}
+
+export async function fetchProductDetail(id: string): Promise<ProductItem> {
+  return apiRequest<ProductItem>(`/catalog/products/${id}/`, { skipAuth: true });
+}
+
 export async function fetchProducts(params?: {
   city?: string;
   category?: string;
+  category_slug?: string;
+  boutique?: string;
   ready_to_wear?: boolean;
   supports_custom_stitch?: boolean;
+  regional_tradition?: string;
+  fabric?: string;
+  occasion?: string;
+  color?: string;
+  size?: string;
+  in_stock?: boolean;
+  min_price?: string;
+  max_price?: string;
   search?: string;
   ordering?: string;
 }): Promise<ProductItem[]> {
   const query = new URLSearchParams();
   if (params?.city) query.set('city', params.city);
   if (params?.category) query.set('category', params.category);
+  if (params?.category_slug) query.set('category_slug', params.category_slug);
+  if (params?.boutique) query.set('boutique', params.boutique);
   if (params?.ready_to_wear !== undefined) query.set('ready_to_wear', String(params.ready_to_wear));
   if (params?.supports_custom_stitch !== undefined) {
     query.set('supports_custom_stitch', String(params.supports_custom_stitch));
   }
+  if (params?.regional_tradition) query.set('regional_tradition', params.regional_tradition);
+  if (params?.fabric) query.set('fabric', params.fabric);
+  if (params?.occasion) query.set('occasion', params.occasion);
+  if (params?.color) query.set('color', params.color);
+  if (params?.size) query.set('size', params.size);
+  if (params?.in_stock !== undefined) query.set('in_stock', String(params.in_stock));
+  if (params?.min_price) query.set('min_price', params.min_price);
+  if (params?.max_price) query.set('max_price', params.max_price);
   if (params?.search) query.set('search', params.search);
   if (params?.ordering) query.set('ordering', params.ordering);
   const qs = query.toString();
