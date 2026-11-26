@@ -125,10 +125,10 @@ function BoutiqueContent() {
             aria-label={t.boutiquePage.sortLabel}
             className="flex-1 min-h-[44px] px-3 rounded-xl border border-tejstitch-beige bg-tejstitch-cream/50 text-sm focus:border-tejstitch-wine focus:outline-none"
           >
-            <option value="-created_at">Newest</option>
-            <option value="price_inr">Price: Low to High</option>
-            <option value="-price_inr">Price: High to Low</option>
-            <option value="-rating_avg">Top Rated</option>
+            <option value="-created_at">{locale === 'te' ? 'ఇటీవలివి' : 'Newest'}</option>
+            <option value="price_inr">{locale === 'te' ? 'ధర: తక్కువ → ఎక్కువ' : 'Price: Low to High'}</option>
+            <option value="-price_inr">{locale === 'te' ? 'ధర: ఎక్కువ → తక్కువ' : 'Price: High to Low'}</option>
+            <option value="-rating_avg">{locale === 'te' ? 'అత్యధిక రేటింగ్' : 'Top Rated'}</option>
           </select>
 
           <button

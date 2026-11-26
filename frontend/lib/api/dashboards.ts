@@ -632,6 +632,8 @@ export interface DeliveryAssignmentItem {
   order_number: string;
   order_status: string;
   city: string;
+  customer_name?: string;
+  customer_contact_phone?: string;
   task_type: string;
   status: string;
   pickup_address_snapshot: string;
@@ -794,6 +796,18 @@ export async function assignOrderDelivery(orderId: string, agentId: string) {
   return apiRequest(`/admin/orders/${orderId}/assign-delivery/`, {
     method: 'POST',
     body: JSON.stringify({ agent_id: agentId }),
+    retries: 0,
+  });
+}
+
+export async function updateBoutiqueVariantStock(
+  productId: string,
+  variantId: string,
+  stockQuantity: number
+) {
+  return apiRequest<ProductItem>(`/catalog/products-manage/${productId}/update-stock/`, {
+    method: 'POST',
+    body: JSON.stringify({ variant_id: variantId, stock_quantity: Math.max(0, stockQuantity) }),
     retries: 0,
   });
 }

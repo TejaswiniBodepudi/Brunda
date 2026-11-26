@@ -66,15 +66,15 @@ export function SiteHeader() {
             <Scissors className="w-4 h-4 sm:w-5 sm:h-5" />
           </span>
           <div className="min-w-0">
-            <span className="font-editorial text-base sm:text-2xl font-bold tracking-tight text-tejstitch-wine block leading-none">
+            <span className="font-editorial text-base sm:text-xl xl:text-2xl font-bold tracking-tight text-tejstitch-wine block leading-none">
               {t.brand.name}
             </span>
-            <span className="hidden sm:block text-[11px] text-stone-600 mt-0.5">Guntur • Andhra Pradesh</span>
+            <span className="hidden 2xl:block text-[11px] text-stone-600 mt-0.5">Guntur • Andhra Pradesh</span>
           </div>
         </Link>
 
         {/* Desktop Links */}
-        <nav aria-label="Main navigation" className="hidden lg:flex items-center gap-5">
+        <nav aria-label="Main navigation" className="hidden lg:flex items-center gap-3 2xl:gap-5">
           {navLinks.map((item) => {
             const active = pathname === item.href || (item.href !== '/' && pathname?.startsWith(item.href));
             return (
@@ -82,7 +82,7 @@ export function SiteHeader() {
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  'text-sm font-semibold py-2 px-1 transition-colors border-b-2',
+                  'text-xs 2xl:text-sm font-semibold py-2 px-0.5 transition-colors border-b-2 whitespace-nowrap shrink-0',
                   active
                     ? 'text-tejstitch-wine border-tejstitch-wine'
                     : 'text-tejstitch-charcoal border-transparent hover:text-tejstitch-burgundy'
@@ -115,10 +115,10 @@ export function SiteHeader() {
             type="button"
             onClick={openDrawer}
             aria-label={`${t.nav.bag} (${totalItems})`}
-            className="relative inline-flex items-center justify-center h-10 px-3 gap-1.5 rounded-full border border-tejstitch-beige bg-tejstitch-cream text-tejstitch-wine font-semibold text-sm hover:bg-tejstitch-beige/60 transition-colors"
+            className="relative inline-flex items-center justify-center h-10 px-2.5 2xl:px-3 gap-1.5 rounded-full border border-tejstitch-beige bg-tejstitch-cream text-tejstitch-wine font-semibold text-sm hover:bg-tejstitch-beige/60 transition-colors"
           >
-            <ShoppingBag className="w-4 h-4" />
-            <span className="hidden sm:inline">{t.nav.bag}</span>
+            <ShoppingBag className="w-4 h-4 shrink-0" />
+            <span className="hidden 2xl:inline whitespace-nowrap">{t.nav.bag}</span>
             {totalItems > 0 && (
               <span className="h-5 min-w-[20px] px-1 rounded-full bg-tejstitch-wine text-white text-[11px] font-bold flex items-center justify-center">
                 {totalItems}

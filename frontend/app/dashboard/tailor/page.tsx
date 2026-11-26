@@ -41,6 +41,7 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { PrivateMediaImage } from '@/components/ui/PrivateMediaImage';
 import { EmptyStateCard, ErrorStateCard, LoadingSkeletonGrid } from '@/components/ui/StateViews';
 
 function TailorDashboardInner() {
@@ -99,7 +100,7 @@ function TailorDashboardInner() {
       setOrders(ords);
       setServices(svcs);
       setCategories(cats);
-      if (cats[0] && !svcCat) setSvcCat(cats[0].id);
+      if (cats[0]) setSvcCat((prev) => prev || cats[0].id);
       setEarnings(earn);
       setProfile(prof);
       setProfName(prof.display_name);
@@ -112,7 +113,7 @@ function TailorDashboardInner() {
     } finally {
       setLoading(false);
     }
-  }, [svcCat]);
+  }, []);
 
   useEffect(() => {
     loadAll();
@@ -221,14 +222,14 @@ function TailorDashboardInner() {
   };
 
   const navItems: DashboardNavItem[] = [
-    { key: 'new_orders', label: 'కొత్త ఆర్డర్లు', subLabel: t.tailorDashboard.newOrders, icon: ClipboardList, badgeCount: newRequests.length },
-    { key: 'my_work', label: 'నా పని', subLabel: t.tailorDashboard.myWork, icon: Scissors, badgeCount: activeWork.length },
-    { key: 'earnings', label: 'నా ఆదాయం', subLabel: t.tailorDashboard.myEarnings, icon: IndianRupee },
-    { key: 'services', label: t.dashboards.servicesAndPricing, subLabel: 'Menu', icon: Plus },
-    { key: 'portfolio', label: t.dashboards.portfolio, subLabel: 'Photos', icon: ImageIcon },
-    { key: 'profile', label: 'నా ప్రొఫైల్', subLabel: t.tailorDashboard.myProfile, icon: UserCheck },
+    { key: 'new_orders', label: locale === 'te' ? 'కొత్త ఆర్డర్లు' : 'New Orders', subLabel: locale === 'te' ? 'New Orders' : 'కొత్త ఆర్డర్లు', icon: ClipboardList, badgeCount: newRequests.length },
+    { key: 'my_work', label: locale === 'te' ? 'నా పని' : 'My Work', subLabel: locale === 'te' ? 'My Work' : 'నా పని', icon: Scissors, badgeCount: activeWork.length },
+    { key: 'earnings', label: locale === 'te' ? 'నా ఆదాయం' : 'My Earnings', subLabel: locale === 'te' ? 'Earnings' : 'నా ఆదాయం', icon: IndianRupee },
+    { key: 'services', label: t.dashboards.servicesAndPricing, subLabel: locale === 'te' ? 'Services' : 'సేవలు', icon: Plus },
+    { key: 'portfolio', label: t.dashboards.portfolio, subLabel: locale === 'te' ? 'Portfolio' : 'ఫోటోలు', icon: ImageIcon },
+    { key: 'profile', label: locale === 'te' ? 'నా ప్రొఫైల్' : 'My Profile', subLabel: locale === 'te' ? 'Profile' : 'నా ప్రొఫైల్', icon: UserCheck },
     { key: 'notifications', label: t.dashboards.notifications, icon: Bell },
-    { key: 'help', label: 'సహాయం', subLabel: t.tailorDashboard.help, icon: HelpCircle },
+    { key: 'help', label: locale === 'te' ? 'సహాయం' : 'Need Help?', subLabel: locale === 'te' ? 'Help' : 'సహాయం', icon: HelpCircle },
   ];
 
   const getNextStitchingOptions = (status: string): Array<{ to: string; labelEn: string; labelTe: string }> => {
@@ -358,10 +359,13 @@ function TailorDashboardInner() {
                           <Badge variant="wine">{ord.status.replace(/_/g, ' ')}</Badge>
                         </div>
                         <p className="text-sm font-semibold text-tejstitch-charcoal mt-1">
-                          {ord.garment_type || ord.items[0]?.item_title} • Customer: {ord.customer_name}
+                          {ord.garment_type || ord.items[0]?.item_title} •{' '}
+                          {locale === 'te' ? 'కస్టమర్' : 'Customer'}: {ord.customer_name}
                         </p>
                         {ord.customer_instructions && (
-                          <p className="text-sm text-stone-600 mt-1">Instructions: {ord.customer_instructions}</p>
+                          <p className="text-sm text-stone-600 mt-1">
+                            {locale === 'te' ? 'సూచనలు' : 'Instructions'}: {ord.customer_instructions}
+                          </p>
                         )}
                       </div>
                       <p className="text-xl font-bold text-tejstitch-charcoal">
@@ -373,7 +377,8 @@ function TailorDashboardInner() {
                     {ord.measurement_profile_summary && (
                       <div className="rounded-xl bg-tejstitch-cream p-3.5 space-y-2">
                         <p className="text-xs font-bold text-tejstitch-wine">
-                          Customer Measurements ({ord.measurement_profile_summary.profile_name} • {ord.measurement_profile_summary.unit})
+                          {locale === 'te' ? 'కస్టమర్ కొలతలు' : 'Customer Measurements'} (
+                          {ord.measurement_profile_summary.profile_name} • {ord.measurement_profile_summary.unit})
                         </p>
                         <div className="flex flex-wrap gap-2">
                           {ord.measurement_profile_summary.values.map((v) => (
@@ -389,7 +394,7 @@ function TailorDashboardInner() {
                     {ord.reference_image_urls && ord.reference_image_urls.length > 0 && (
                       <div className="flex flex-wrap gap-2">
                         {ord.reference_image_urls.map((img, idx) => (
-                          <img key={idx} src={img} alt="Design ref" className="h-20 w-20 rounded-xl object-cover border" />
+                          <PrivateMediaImage key={idx} src={img} alt="Design ref" className="h-20 w-20 rounded-xl object-cover border" />
                         ))}
                       </div>
                     )}
@@ -397,21 +402,24 @@ function TailorDashboardInner() {
                     {/* Actions depending on status */}
                     {['requested', 'placed'].includes(ord.status) && (
                       <div className="rounded-xl border border-tejstitch-beige p-4 space-y-3 bg-tejstitch-cream/40">
-                        <p className="text-xs font-bold text-tejstitch-wine">Send Quotation OR Accept Directly</p>
+                        <p className="text-xs font-bold text-tejstitch-wine">
+                          {locale === 'te' ? 'ధర కోట్ పంపండి లేదా నేరుగా అంగీకరించండి' : 'Send Quotation OR Accept Directly'}
+                        </p>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                           <Input
-                            placeholder="Quote ₹ (e.g. 650)"
+                            placeholder={locale === 'te' ? 'ధర ₹ (ఉదా: 650)' : 'Quote ₹ (e.g. 650)'}
                             type="number"
                             value={quoteAmounts[ord.id] || ''}
                             onChange={(e) => setQuoteAmounts((p) => ({ ...p, [ord.id]: e.target.value }))}
                           />
                           <Input
                             type="date"
+                            aria-label={locale === 'te' ? 'డెలివరీ తేదీ' : 'Estimated due date'}
                             value={quoteDates[ord.id] || ''}
                             onChange={(e) => setQuoteDates((p) => ({ ...p, [ord.id]: e.target.value }))}
                           />
                           <Input
-                            placeholder="Notes (e.g. includes lining)"
+                            placeholder={locale === 'te' ? 'గమనిక (ఉదా: లైనింగ్ తో)' : 'Notes (e.g. includes lining)'}
                             value={quoteNotes[ord.id] || ''}
                             onChange={(e) => setQuoteNotes((p) => ({ ...p, [ord.id]: e.target.value }))}
                           />

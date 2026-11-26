@@ -15,13 +15,13 @@
 body {
   background-color: var(--tejstitch-cream);
   color: var(--tejstitch-charcoal);
-  font-family: 'Inter', 'Poppins', 'Noto Sans Telugu', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: var(--font-inter), var(--font-telugu), 'Inter', 'Noto Sans Telugu', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
 }
 
 .font-editorial {
-  font-family: 'Playfair Display', Georgia, Cambria, serif;
+  font-family: var(--font-editorial), var(--font-telugu), 'Playfair Display', Georgia, Cambria, serif;
 }
 
 /* Accessible focus outlines */

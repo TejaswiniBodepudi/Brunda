@@ -37,8 +37,8 @@ export const te = {
     ctaStitch: 'దుస్తులు కుట్టించుకోండి',
     ctaFindTailor: 'టైలర్‌ను కనుగొనండి',
     ctaShopBoutique: 'బొటిక్ షాపింగ్',
-    searchServicePlaceholder: 'ఏమి కుట్టించాలి? (ఉదా: బ్లౌజ్, కుర్తీ)',
-    searchLocationPlaceholder: 'ప్రాంతం లేదా నగరం (ఉదా: బ్రోడిపేట, గుంటూరు)',
+    searchServicePlaceholder: 'ఏమి కుట్టించాలి? (బ్లౌజ్, కుర్తీ)',
+    searchLocationPlaceholder: 'ప్రాంతం (బ్రోడిపేట, గుంటూరు)',
     searchButton: 'టైలర్లను వెతకండి',
   },
   home: {

@@ -114,66 +114,70 @@ function ExploreTailorsContent() {
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-          <div className="lg:col-span-2 relative">
-            <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-3.5" />
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="relative">
+              <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-3.5" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t.tailorsPage.searchPlaceholder}
+                aria-label={t.tailorsPage.searchPlaceholder}
+                className="w-full min-h-[44px] pl-10 pr-3 rounded-xl border border-tejstitch-beige bg-tejstitch-cream/50 text-sm focus:border-tejstitch-wine focus:outline-none"
+              />
+            </div>
+
             <input
               type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t.tailorsPage.searchPlaceholder}
-              aria-label={t.tailorsPage.searchPlaceholder}
-              className="w-full min-h-[44px] pl-10 pr-3 rounded-xl border border-tejstitch-beige bg-tejstitch-cream/50 text-sm focus:border-tejstitch-wine focus:outline-none"
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              placeholder={`${t.tailorsPage.cityFilter} (Guntur, Brodipet)`}
+              aria-label={t.tailorsPage.cityFilter}
+              className="w-full min-h-[44px] px-3 rounded-xl border border-tejstitch-beige bg-tejstitch-cream/50 text-sm focus:border-tejstitch-wine focus:outline-none"
             />
+
+            <select
+              value={serviceSlug}
+              onChange={(e) => setServiceSlug(e.target.value)}
+              aria-label={t.tailorsPage.serviceFilter}
+              className="w-full min-h-[44px] px-3 rounded-xl border border-tejstitch-beige bg-tejstitch-cream/50 text-sm focus:border-tejstitch-wine focus:outline-none"
+            >
+              <option value="">
+                {t.tailorsPage.serviceFilter}: {t.tailorsPage.allOption}
+              </option>
+              {categories.map((cat) => (
+                <option key={cat.id} value={cat.slug}>
+                  {locale === 'te' && cat.name_te ? cat.name_te : cat.name}
+                </option>
+              ))}
+            </select>
           </div>
 
-          <input
-            type="text"
-            value={city}
-            onChange={(e) => setCity(e.target.value)}
-            placeholder={`${t.tailorsPage.cityFilter} (Guntur, Brodipet)`}
-            aria-label={t.tailorsPage.cityFilter}
-            className="w-full min-h-[44px] px-3 rounded-xl border border-tejstitch-beige bg-tejstitch-cream/50 text-sm focus:border-tejstitch-wine focus:outline-none"
-          />
-
-          <select
-            value={serviceSlug}
-            onChange={(e) => setServiceSlug(e.target.value)}
-            aria-label={t.tailorsPage.serviceFilter}
-            className="w-full min-h-[44px] px-3 rounded-xl border border-tejstitch-beige bg-tejstitch-cream/50 text-sm focus:border-tejstitch-wine focus:outline-none"
-          >
-            <option value="">
-              {t.tailorsPage.serviceFilter}: {t.tailorsPage.allOption}
-            </option>
-            {categories.map((cat) => (
-              <option key={cat.id} value={cat.slug}>
-                {locale === 'te' && cat.name_te ? cat.name_te : cat.name}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <select
+              value={maxPrice}
+              onChange={(e) => setMaxPrice(e.target.value)}
+              aria-label={t.tailorsPage.maxPriceFilter}
+              className="w-full min-h-[44px] px-3 rounded-xl border border-tejstitch-beige bg-tejstitch-cream/50 text-sm focus:border-tejstitch-wine focus:outline-none"
+            >
+              <option value="">
+                {t.tailorsPage.maxPriceFilter}: {t.tailorsPage.allOption}
               </option>
-            ))}
-          </select>
+              <option value="400">{locale === 'te' ? '₹400 లోపు' : 'Under ₹400'}</option>
+              <option value="500">{locale === 'te' ? '₹500 లోపు' : 'Under ₹500'}</option>
+              <option value="1000">{locale === 'te' ? '₹1000 లోపు' : 'Under ₹1000'}</option>
+            </select>
 
-          <select
-            value={maxPrice}
-            onChange={(e) => setMaxPrice(e.target.value)}
-            aria-label={t.tailorsPage.maxPriceFilter}
-            className="w-full min-h-[44px] px-3 rounded-xl border border-tejstitch-beige bg-tejstitch-cream/50 text-sm focus:border-tejstitch-wine focus:outline-none"
-          >
-            <option value="">
-              {t.tailorsPage.maxPriceFilter}: {t.tailorsPage.allOption}
-            </option>
-            <option value="400">Under ₹400</option>
-            <option value="500">Under ₹500</option>
-            <option value="1000">Under ₹1000</option>
-          </select>
-
-          <div className="grid grid-cols-2 gap-2">
             <select
               value={minRating}
               onChange={(e) => setMinRating(e.target.value)}
               aria-label={t.tailorsPage.ratingFilter}
-              className="w-full min-h-[44px] px-2.5 rounded-xl border border-tejstitch-beige bg-tejstitch-cream/50 text-sm focus:border-tejstitch-wine focus:outline-none"
+              className="w-full min-h-[44px] px-3 rounded-xl border border-tejstitch-beige bg-tejstitch-cream/50 text-sm focus:border-tejstitch-wine focus:outline-none"
             >
-              <option value="">Rating: All</option>
+              <option value="">
+                {t.tailorsPage.ratingFilter}: {t.tailorsPage.allOption}
+              </option>
               <option value="4.8">4.8★+</option>
               <option value="4.5">4.5★+</option>
               <option value="4.0">4.0★+</option>
@@ -183,11 +187,13 @@ function ExploreTailorsContent() {
               value={availability}
               onChange={(e) => setAvailability(e.target.value)}
               aria-label={t.tailorsPage.availabilityFilter}
-              className="w-full min-h-[44px] px-2.5 rounded-xl border border-tejstitch-beige bg-tejstitch-cream/50 text-sm focus:border-tejstitch-wine focus:outline-none"
+              className="w-full min-h-[44px] px-3 rounded-xl border border-tejstitch-beige bg-tejstitch-cream/50 text-sm focus:border-tejstitch-wine focus:outline-none"
             >
-              <option value="">Status: All</option>
+              <option value="">
+                {t.tailorsPage.availabilityFilter}: {t.tailorsPage.allOption}
+              </option>
               <option value="available">{t.tailorsPage.availableOnly}</option>
-              <option value="busy">Busy</option>
+              <option value="busy">{locale === 'te' ? 'బిజీగా ఉన్నారు' : 'Busy'}</option>
             </select>
           </div>
         </div>

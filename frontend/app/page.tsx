@@ -166,9 +166,9 @@ export default function HomePage() {
       <section className="relative bg-tejstitch-cream border-b border-tejstitch-beige">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-16 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <motion.div
-            initial={{ opacity: 0, y: 12 }}
+            initial={{ opacity: 1, y: 0 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4 }}
+            transition={{ duration: 0.35 }}
             className="lg:col-span-7 space-y-5 min-w-0"
           >
             <Badge variant="rose" className="px-3.5 py-1.5 text-xs sm:text-sm max-w-full">

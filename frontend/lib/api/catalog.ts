@@ -109,6 +109,7 @@ export interface ProductItem {
   ready_to_wear: boolean;
   supports_custom_stitch: boolean;
   city: string;
+  is_active?: boolean;
   rating_avg: string;
   reviews_count: number;
   variants: ProductVariantItem[];
@@ -119,11 +120,29 @@ function unpackList<T>(data: PaginatedResponse<T> | T[]): T[] {
   return Array.isArray(data) ? data : data.results || [];
 }
 
+let categoriesCache: { data: ServiceCategory[]; expiresAt: number } | null = null;
+let categoriesInFlight: Promise<ServiceCategory[]> | null = null;
+
 export async function fetchCategories(): Promise<ServiceCategory[]> {
-  const res = await apiRequest<PaginatedResponse<ServiceCategory> | ServiceCategory[]>('/catalog/categories/', {
+  const now = Date.now();
+  if (categoriesCache && categoriesCache.expiresAt > now) {
+    return categoriesCache.data;
+  }
+  if (categoriesInFlight) {
+    return categoriesInFlight;
+  }
+  categoriesInFlight = apiRequest<PaginatedResponse<ServiceCategory> | ServiceCategory[]>('/catalog/categories/', {
     skipAuth: true,
-  });
-  return unpackList(res);
+  })
+    .then((res) => {
+      const list = unpackList(res);
+      categoriesCache = { data: list, expiresAt: Date.now() + 60_000 };
+      return list;
+    })
+    .finally(() => {
+      categoriesInFlight = null;
+    });
+  return categoriesInFlight;
 }
 
 export async function fetchTailors(params?: {

@@ -8,6 +8,7 @@ import {
   Home,
   IndianRupee,
   MapPin,
+  Phone,
   Truck,
   Upload,
   User,
@@ -176,24 +177,24 @@ function DeliveryDashboardInner() {
         <>
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-6">
             <Card className="p-4 bg-white">
-              <span className="text-xs text-stone-500">Today&apos;s Tasks</span>
+              <span className="text-xs text-stone-500">{locale === 'te' ? 'ఈరోజు పనులు' : "Today's Tasks"}</span>
               <p className="text-2xl font-bold text-tejstitch-wine">{overview?.today_assignments_count ?? 0}</p>
             </Card>
             <Card className="p-4 bg-white">
-              <span className="text-xs text-stone-500">Pending Pickups</span>
+              <span className="text-xs text-stone-500">{locale === 'te' ? 'పికప్ పెండింగ్' : 'Pending Pickups'}</span>
               <p className="text-2xl font-bold text-amber-700">{overview?.pending_pickups_count ?? 0}</p>
             </Card>
             <Card className="p-4 bg-white">
-              <span className="text-xs text-stone-500">To Deliver</span>
+              <span className="text-xs text-stone-500">{locale === 'te' ? 'డెలివరీ చేయాల్సినవి' : 'To Deliver'}</span>
               <p className="text-2xl font-bold text-tejstitch-charcoal">{overview?.items_to_deliver_count ?? 0}</p>
             </Card>
             <Card className="p-4 bg-white">
-              <span className="text-xs text-stone-500">Completed</span>
+              <span className="text-xs text-stone-500">{locale === 'te' ? 'పూర్తయినవి' : 'Completed'}</span>
               <p className="text-2xl font-bold text-emerald-700">{overview?.completed_deliveries_count ?? 0}</p>
             </Card>
             <Card className="p-4 bg-white">
               <span className="text-xs text-stone-500 flex items-center gap-1">
-                <IndianRupee className="w-3.5 h-3.5" /> Earnings
+                <IndianRupee className="w-3.5 h-3.5" /> {locale === 'te' ? 'సంపాదన' : 'Earnings'}
               </span>
               <p className="text-2xl font-bold text-tejstitch-wine">₹{overview?.earnings_inr ?? '0.00'}</p>
             </Card>
@@ -201,11 +202,13 @@ function DeliveryDashboardInner() {
 
           {activeTab === 'assignments' && (
             <div className="space-y-4">
-              <h2 className="font-editorial text-2xl font-bold text-tejstitch-wine">Assigned Deliveries</h2>
+              <h2 className="font-editorial text-2xl font-bold text-tejstitch-wine">
+                {locale === 'te' ? 'కేటాయించిన డెలివరీలు' : 'Assigned Deliveries'}
+              </h2>
               {assignments.length === 0 ? (
                 <EmptyStateCard
-                  title="No assigned deliveries right now"
-                  body="Only deliveries assigned to your account by TEJSTITCH appear here."
+                  title={locale === 'te' ? 'ప్రస్తుతం డెలివరీలు లేవు' : 'No assigned deliveries right now'}
+                  body={locale === 'te' ? 'TEJSTITCH మీకు కేటాయించిన డెలివరీలు మాత్రమే ఇక్కడ కనిపిస్తాయి.' : 'Only deliveries assigned to your account by TEJSTITCH appear here.'}
                 />
               ) : (
                 assignments.map((d) => {
@@ -213,16 +216,33 @@ function DeliveryDashboardInner() {
                   return (
                     <Card key={d.id} className="p-5 bg-white space-y-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="font-editorial text-xl font-bold text-tejstitch-wine">{d.order_number}</span>
                           <Badge variant="wine">{d.status.replace(/_/g, ' ')}</Badge>
+                          {d.customer_name && (
+                            <span className="text-xs font-semibold text-stone-600">• {d.customer_name}</span>
+                          )}
                         </div>
-                        <span className="font-bold text-emerald-700">Fee: ₹{d.delivery_fee_inr}</span>
+                        <div className="flex items-center gap-3">
+                          {d.customer_contact_phone && (
+                            <a
+                              href={`tel:${d.customer_contact_phone}`}
+                              className="inline-flex items-center gap-1 rounded-xl border border-tejstitch-beige bg-tejstitch-cream px-2.5 py-1 text-xs font-semibold text-tejstitch-wine hover:bg-tejstitch-beige/60"
+                            >
+                              <Phone className="w-3.5 h-3.5" /> {d.customer_contact_phone}
+                            </a>
+                          )}
+                          <span className="font-bold text-emerald-700">
+                            {locale === 'te' ? 'రుసుము' : 'Fee'}: ₹{d.delivery_fee_inr}
+                          </span>
+                        </div>
                       </div>
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
                         <div className="rounded-xl bg-tejstitch-cream p-3.5 space-y-1.5">
-                          <p className="text-xs font-bold text-tejstitch-burgundy uppercase">Pickup Address</p>
+                          <p className="text-xs font-bold text-tejstitch-burgundy uppercase">
+                            {locale === 'te' ? 'పికప్ చిరునామా' : 'Pickup Address'}
+                          </p>
                           <p className="text-tejstitch-charcoal">{d.pickup_address_snapshot || d.city}</p>
                           {d.pickup_map_url && (
                             <a
@@ -231,12 +251,16 @@ function DeliveryDashboardInner() {
                               rel="noreferrer"
                               className="inline-flex items-center gap-1 text-xs font-semibold text-tejstitch-wine underline"
                             >
-                              <MapPin className="w-3.5 h-3.5" /> Open Map Fallback <ExternalLink className="w-3 h-3" />
+                              <MapPin className="w-3.5 h-3.5" />{' '}
+                              {locale === 'te' ? 'మ్యాప్ లింక్ తెరవండి' : 'Open Map Fallback'}{' '}
+                              <ExternalLink className="w-3 h-3" />
                             </a>
                           )}
                         </div>
                         <div className="rounded-xl bg-tejstitch-cream p-3.5 space-y-1.5">
-                          <p className="text-xs font-bold text-tejstitch-burgundy uppercase">Delivery Address</p>
+                          <p className="text-xs font-bold text-tejstitch-burgundy uppercase">
+                            {locale === 'te' ? 'డెలివరీ చిరునామా' : 'Delivery Address'}
+                          </p>
                           <p className="text-tejstitch-charcoal">{d.delivery_address_snapshot || d.city}</p>
                           {d.delivery_map_url && (
                             <a
@@ -245,7 +269,9 @@ function DeliveryDashboardInner() {
                               rel="noreferrer"
                               className="inline-flex items-center gap-1 text-xs font-semibold text-tejstitch-wine underline"
                             >
-                              <MapPin className="w-3.5 h-3.5" /> Open Map Fallback <ExternalLink className="w-3 h-3" />
+                              <MapPin className="w-3.5 h-3.5" />{' '}
+                              {locale === 'te' ? 'మ్యాప్ లింక్ తెరవండి' : 'Open Map Fallback'}{' '}
+                              <ExternalLink className="w-3 h-3" />
                             </a>
                           )}
                         </div>
@@ -289,11 +315,15 @@ function DeliveryDashboardInner() {
                             variant="outline"
                             onClick={() => handleEstimateRoute(d.id, d.order)}
                           >
-                            Route Estimate
+                            {locale === 'te' ? 'దూరం & దారి' : 'Route Estimate'}
                           </Button>
                           <label className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-xl border border-tejstitch-beige text-xs font-semibold cursor-pointer hover:bg-tejstitch-cream">
                             <Upload className="w-3.5 h-3.5 text-tejstitch-wine" />
-                            <span>{proofUrls[d.id] ? 'Proof Ready' : 'Upload Proof'}</span>
+                            <span>
+                              {proofUrls[d.id]
+                                ? locale === 'te' ? 'రుజువు సిద్ధం' : 'Proof Ready'
+                                : locale === 'te' ? 'డెలివరీ ఫోటో అప్‌లోడ్' : 'Upload Proof'}
+                            </span>
                             <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => handleUploadProof(d.id, e)} />
                           </label>
                         </div>
@@ -307,10 +337,13 @@ function DeliveryDashboardInner() {
 
           {activeTab === 'overview' && (
             <Card className="p-6 bg-white space-y-2">
-              <h2 className="font-editorial text-xl font-bold text-tejstitch-wine">Maps & Safety Notice</h2>
+              <h2 className="font-editorial text-xl font-bold text-tejstitch-wine">
+                {locale === 'te' ? 'మ్యాప్స్ & భద్రతా సమాచారం' : 'Maps & Safety Notice'}
+              </h2>
               <p className="text-sm text-stone-600">
-                Address details and safe external Google Maps search links are provided for your assigned pickups and
-                deliveries. Live GPS route tracking is not claimed unless Maps API credentials are configured.
+                {locale === 'te'
+                  ? 'మీకు కేటాయించిన పికప్ మరియు డెలివరీ చిరునామాలకు సురక్షిత Google Maps లింక్‌లు అందుబాటులో ఉంటాయి.'
+                  : 'Address details and safe external Google Maps search links are provided for your assigned pickups and deliveries. Live GPS route tracking is not claimed unless Maps API credentials are configured.'}
               </p>
             </Card>
           )}

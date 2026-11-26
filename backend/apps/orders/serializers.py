@@ -308,6 +308,8 @@ class DeliveryAssignmentSerializer(serializers.ModelSerializer):
     order_number = serializers.CharField(source="order.order_number", read_only=True)
     order_status = serializers.CharField(source="order.status", read_only=True)
     city = serializers.CharField(source="order.city", read_only=True)
+    customer_name = serializers.CharField(source="order.customer.full_name", read_only=True)
+    customer_contact_phone = serializers.SerializerMethodField()
     pickup_map_url = serializers.SerializerMethodField()
     delivery_map_url = serializers.SerializerMethodField()
 
@@ -319,6 +321,8 @@ class DeliveryAssignmentSerializer(serializers.ModelSerializer):
             "order_number",
             "order_status",
             "city",
+            "customer_name",
+            "customer_contact_phone",
             "task_type",
             "status",
             "pickup_address_snapshot",
@@ -334,6 +338,14 @@ class DeliveryAssignmentSerializer(serializers.ModelSerializer):
             "created_at",
         ]
         read_only_fields = fields
+
+    def get_customer_contact_phone(self, obj: Delivery) -> str:
+        # Expose customer contact phone to the assigned delivery partner only while delivery is active
+        if obj.status in {Delivery.DeliveryStatus.DELIVERED, Delivery.DeliveryStatus.FAILED}:
+            return ""
+        if obj.order.delivery_address and obj.order.delivery_address.phone:
+            return obj.order.delivery_address.phone
+        return obj.order.customer.phone or ""
 
     def get_pickup_map_url(self, obj: Delivery) -> str:
         if not obj.pickup_address_snapshot:

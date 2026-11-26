@@ -94,7 +94,7 @@ export function TailorCard({ tailor }: { tailor: TailorItem }) {
 
       <div className="px-5 pb-5 space-y-2.5">
         <div className="text-xs font-semibold text-stone-600">
-          Status:{' '}
+          {t.tailorsPage.availabilityFilter}:{' '}
           <span className={tailor.availability === 'available' ? 'text-emerald-700' : 'text-amber-700'}>
             {availabilityLabel}
           </span>

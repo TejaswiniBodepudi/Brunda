@@ -150,6 +150,23 @@ class BoutiqueProductManageViewSet(viewsets.ModelViewSet):
             .order_by("-created_at")
         )
 
+    @action(detail=True, methods=["post"], url_path="update-stock")
+    def update_stock(self, request, pk=None):
+        product = self.get_object()
+        variant_id = request.data.get("variant_id")
+        try:
+            stock_quantity = int(request.data.get("stock_quantity", -1))
+        except (TypeError, ValueError):
+            stock_quantity = -1
+        if stock_quantity < 0:
+            return Response({"detail": "stock_quantity must be zero or greater."}, status=status.HTTP_400_BAD_REQUEST)
+        variant = product.variants.filter(id=variant_id).first() if variant_id else product.variants.first()
+        if not variant:
+            return Response({"detail": "Product variant not found."}, status=status.HTTP_404_NOT_FOUND)
+        variant.stock_quantity = stock_quantity
+        variant.save(update_fields=["stock_quantity", "updated_at"])
+        return Response(BoutiqueProductManageSerializer(product, context={"request": request}).data)
+
 
 class WishlistViewSet(viewsets.ModelViewSet):
     serializer_class = WishlistSerializer

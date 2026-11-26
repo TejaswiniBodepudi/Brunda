@@ -54,6 +54,7 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { PrivateMediaImage } from '@/components/ui/PrivateMediaImage';
 import { EmptyStateCard, ErrorStateCard, LoadingSkeletonGrid } from '@/components/ui/StateViews';
 
 const GARMENT_TEMPLATES: Record<string, Array<{ key: string; en: string; te: string }>> = {
@@ -371,11 +372,15 @@ function CustomerDashboardInner() {
                   <div className="flex items-center justify-between">
                     <h3 className="font-editorial text-xl font-bold text-tejstitch-wine">{t.dashboards.myOrders}</h3>
                     <Button variant="ghost" size="sm" onClick={() => setActiveTab('orders')}>
-                      View All
+                      {locale === 'te' ? 'అన్నీ చూడండి' : 'View All'}
                     </Button>
                   </div>
                   {orders.length === 0 ? (
-                    <p className="text-sm text-stone-600">No stitching orders yet. Start with &ldquo;Stitch a Dress&rdquo;!</p>
+                    <p className="text-sm text-stone-600">
+                      {locale === 'te'
+                        ? 'ఇంకా ఆర్డర్లు లేవు. "డ్రెస్ కుట్టించండి" తో ప్రారంభించండి!'
+                        : 'No stitching orders yet. Start with “Stitch a Dress”!'}
+                    </p>
                   ) : (
                     orders.slice(0, 3).map((ord) => (
                       <div key={ord.id} className="p-3.5 rounded-xl bg-tejstitch-cream flex items-center justify-between gap-3">
@@ -395,11 +400,15 @@ function CustomerDashboardInner() {
                   <div className="flex items-center justify-between">
                     <h3 className="font-editorial text-xl font-bold text-tejstitch-wine">{t.dashboards.myMeasurements}</h3>
                     <Button variant="ghost" size="sm" onClick={() => setActiveTab('measurements')}>
-                      Manage
+                      {locale === 'te' ? 'నిర్వహించండి' : 'Manage'}
                     </Button>
                   </div>
                   {measurements.length === 0 ? (
-                    <p className="text-sm text-stone-600">Save measurements for yourself or family members.</p>
+                    <p className="text-sm text-stone-600">
+                      {locale === 'te'
+                        ? 'మీ కోసం లేదా కుటుంబ సభ్యుల కోసం కొలతలను ఇక్కడ భద్రపరచండి.'
+                        : 'Save measurements for yourself or family members.'}
+                    </p>
                   ) : (
                     measurements.slice(0, 3).map((m) => (
                       <div key={m.id} className="p-3.5 rounded-xl bg-tejstitch-cream flex items-center justify-between">
@@ -426,7 +435,9 @@ function CustomerDashboardInner() {
                   {locale === 'te' ? 'కొత్త కుట్టు అభ్యర్థన' : 'Request Custom Stitching'}
                 </h2>
                 <p className="text-sm text-stone-600">
-                  Choose a garment type, verified tailor, saved measurements, and optional reference photo.
+                  {locale === 'te'
+                    ? 'వస్త్ర రకం, ధృవీకరించబడిన టైలర్, మీ కొలతలు మరియు డిజైన్ ఫోటోను ఎంచుకోండి.'
+                    : 'Choose a garment type, verified tailor, saved measurements, and optional reference photo.'}
                 </p>
               </div>
 
@@ -435,7 +446,7 @@ function CustomerDashboardInner() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
                       <label htmlFor="stitch-garment" className="block text-sm font-semibold">
-                        Garment Category
+                        {locale === 'te' ? 'వస్త్ర విభాగం' : 'Garment Category'}
                       </label>
                       <select
                         id="stitch-garment"
@@ -448,14 +459,14 @@ function CustomerDashboardInner() {
                             {locale === 'te' && c.name_te ? c.name_te : c.name} (₹{c.base_starting_price_inr}+)
                           </option>
                         ))}
-                        <option value="Saree Blouse">Saree Blouse</option>
-                        <option value="Kurti & Salwar">Kurti & Salwar</option>
+                        <option value="Saree Blouse">{locale === 'te' ? 'చీర బ్లౌజ్' : 'Saree Blouse'}</option>
+                        <option value="Kurti & Salwar">{locale === 'te' ? 'కుర్తీ & సల్వార్' : 'Kurti & Salwar'}</option>
                       </select>
                     </div>
 
                     <div className="space-y-1.5">
                       <label htmlFor="stitch-tailor" className="block text-sm font-semibold">
-                        Select Verified Tailor
+                        {locale === 'te' ? 'ధృవీకరించబడిన టైలర్‌ను ఎంచుకోండి' : 'Select Verified Tailor'}
                       </label>
                       <select
                         id="stitch-tailor"
@@ -463,10 +474,10 @@ function CustomerDashboardInner() {
                         onChange={(e) => setSTailorId(e.target.value)}
                         className="w-full min-h-[48px] rounded-xl border border-tejstitch-beige px-3 text-sm"
                       >
-                        <option value="">Choose tailor...</option>
+                        <option value="">{locale === 'te' ? 'టైలర్‌ను ఎంచుకోండి...' : 'Choose tailor...'}</option>
                         {tailors.map((tlr) => (
                           <option key={tlr.id} value={tlr.id}>
-                            {tlr.display_name} ({tlr.service_area}) — ₹{tlr.starting_price_inr}+
+                            {(locale === 'te' && tlr.display_name_te ? tlr.display_name_te : tlr.display_name)} ({tlr.service_area}) — ₹{tlr.starting_price_inr}+
                           </option>
                         ))}
                       </select>
@@ -476,7 +487,7 @@ function CustomerDashboardInner() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
                       <label htmlFor="stitch-mp" className="block text-sm font-semibold">
-                        Saved Measurement Profile
+                        {locale === 'te' ? 'భద్రపరిచిన కొలతలు' : 'Saved Measurement Profile'}
                       </label>
                       <select
                         id="stitch-mp"
@@ -484,7 +495,7 @@ function CustomerDashboardInner() {
                         onChange={(e) => setSMeasurementId(e.target.value)}
                         className="w-full min-h-[48px] rounded-xl border border-tejstitch-beige px-3 text-sm"
                       >
-                        <option value="">Provide later / Sample garment</option>
+                        <option value="">{locale === 'te' ? 'తర్వాత ఇస్తాను / శాంపిల్ డ్రెస్' : 'Provide later / Sample garment'}</option>
                         {measurements.map((m) => (
                           <option key={m.id} value={m.id}>
                             {m.profile_name} ({m.garment_type})
@@ -495,7 +506,7 @@ function CustomerDashboardInner() {
 
                     <div className="space-y-1.5">
                       <label htmlFor="stitch-addr" className="block text-sm font-semibold">
-                        Pickup & Delivery Address
+                        {locale === 'te' ? 'పికప్ & డెలివరీ చిరునామా' : 'Pickup & Delivery Address'}
                       </label>
                       <select
                         id="stitch-addr"
@@ -503,7 +514,7 @@ function CustomerDashboardInner() {
                         onChange={(e) => setSAddressId(e.target.value)}
                         className="w-full min-h-[48px] rounded-xl border border-tejstitch-beige px-3 text-sm"
                       >
-                        <option value="">Select saved address...</option>
+                        <option value="">{locale === 'te' ? 'చిరునామా ఎంచుకోండి...' : 'Select saved address...'}</option>
                         {addresses.map((a) => (
                           <option key={a.id} value={a.id}>
                             {a.label}: {a.line1}, {a.city}
@@ -514,30 +525,36 @@ function CustomerDashboardInner() {
                   </div>
 
                   <Input
-                    label="Preferred Pickup / Trial Slot"
+                    label={locale === 'te' ? 'అనుకూల పికప్ / ట్రయల్ సమయం' : 'Preferred Pickup / Trial Slot'}
                     value={sSlot}
                     onChange={(e) => setSSlot(e.target.value)}
                   />
 
                   <div className="space-y-1.5">
                     <label htmlFor="stitch-notes" className="block text-sm font-semibold">
-                      Design & Neck/Sleeve Instructions
+                      {locale === 'te' ? 'డిజైన్ & నెక్ / చేతుల వివరాలు' : 'Design & Neck/Sleeve Instructions'}
                     </label>
                     <textarea
                       id="stitch-notes"
                       rows={3}
                       value={sInstructions}
                       onChange={(e) => setSInstructions(e.target.value)}
-                      placeholder="E.g. Boat neck front, deep U back with tassels, 10-inch elbow sleeves..."
+                      placeholder={locale === 'te' ? 'ఉదా: బోట్ నెక్ ముందు, వెనుక డీప్ U, 10 అంగుళాల మోచేయి స్లీవ్స్...' : 'E.g. Boat neck front, deep U back with tassels, 10-inch elbow sleeves...'}
                       className="w-full rounded-xl border border-tejstitch-beige p-3 text-sm"
                     />
                   </div>
 
                   <div className="space-y-2">
-                    <label className="block text-sm font-semibold">Reference Design Photo (Optional)</label>
+                    <label className="block text-sm font-semibold">
+                      {locale === 'te' ? 'నమూనా డిజైన్ ఫోటో (ఐచ్ఛికం • ప్రైవేట్)' : 'Reference Design Photo (Optional • Private)'}
+                    </label>
                     <label className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-xl border border-tejstitch-wine text-tejstitch-wine text-sm font-semibold cursor-pointer hover:bg-tejstitch-cream">
                       <Upload className="w-4 h-4" />
-                      <span>{uploadingRef ? 'Uploading...' : 'Upload Image (JPEG/PNG/WEBP)'}</span>
+                      <span>
+                        {uploadingRef
+                          ? locale === 'te' ? 'అప్‌లోడ్ అవుతోంది...' : 'Uploading...'
+                          : locale === 'te' ? 'ఫోటో అప్‌లోడ్ చేయండి (JPEG/PNG/WEBP)' : 'Upload Image (JPEG/PNG/WEBP)'}
+                      </span>
                       <input
                         type="file"
                         accept="image/jpeg,image/png,image/webp"
@@ -548,7 +565,7 @@ function CustomerDashboardInner() {
                     {sRefImages.length > 0 && (
                       <div className="flex flex-wrap gap-2 pt-1">
                         {sRefImages.map((u, idx) => (
-                          <img key={idx} src={u} alt="Reference" className="h-16 w-16 rounded-xl object-cover border" />
+                          <PrivateMediaImage key={idx} src={u} alt="Reference" className="h-16 w-16 rounded-xl object-cover border" />
                         ))}
                       </div>
                     )}
@@ -556,7 +573,7 @@ function CustomerDashboardInner() {
 
                   <Button type="submit" size="lg">
                     <Scissors className="w-5 h-5" />
-                    Submit Stitching Request
+                    {locale === 'te' ? 'కుట్టు అభ్యర్థన పంపండి' : 'Submit Stitching Request'}
                   </Button>
                 </form>
               </Card>
@@ -742,9 +759,39 @@ function CustomerDashboardInner() {
               <div>
                 <h2 className="font-editorial text-2xl font-bold text-tejstitch-wine">{t.dashboards.myMeasurements}</h2>
                 <p className="text-sm text-stone-600">
-                  Private to you and assigned tailors only. Save profiles for yourself, Mother, Sister, or family.
+                  {locale === 'te'
+                    ? 'మీకు మరియు మీ టైలర్‌కు మాత్రమే కనిపిస్తాయి. మీ, అమ్మ లేదా కుటుంబ సభ్యుల కొలతలను సేవ్ చేయండి.'
+                    : 'Private to you and assigned tailors only. Save profiles for yourself, Mother, Sister, or family.'}
                 </p>
               </div>
+
+              {/* Simple Guided Measurement Instructions */}
+              <Card className="p-4 bg-white border border-tejstitch-rose/60 space-y-2">
+                <p className="text-sm font-bold text-tejstitch-wine flex items-center gap-2">
+                  <Ruler className="w-4 h-4" />
+                  {locale === 'te' ? 'కొలతలు ఎలా తీసుకోవాలి (సులభమైన గైడ్)' : 'Quick Guide: How to Measure at Home'}
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs text-stone-600">
+                  <div className="rounded-xl bg-tejstitch-cream p-2.5">
+                    <strong>{locale === 'te' ? '1. ఛాతీ & నడుము' : '1. Bust & Waist'}</strong>:{' '}
+                    {locale === 'te'
+                      ? 'టేప్‌ను మరీ బిగుతుగా కాకుండా సమాంతరంగా పట్టుకుని కొలవండి.'
+                      : 'Wrap tape comfortably flat around the fullest bust & natural waist.'}
+                  </div>
+                  <div className="rounded-xl bg-tejstitch-cream p-2.5">
+                    <strong>{locale === 'te' ? '2. భుజం & చేతులు' : '2. Shoulder & Sleeve'}</strong>:{' '}
+                    {locale === 'te'
+                      ? 'వెనుక భాగంలో ఒక భుజం నుండి మరొక భుజం వరకు కొలవండి.'
+                      : 'Measure across upper back bone-to-bone, and down arm for sleeve.'}
+                  </div>
+                  <div className="rounded-xl bg-tejstitch-cream p-2.5">
+                    <strong>{locale === 'te' ? '3. పొడవు / శాంపిల్' : '3. Length / Sample Garment'}</strong>:{' '}
+                    {locale === 'te'
+                      ? 'టేప్ లేకుంటే బాగా సరిపోయే పాత బ్లౌజ్ / కుర్తీని పికప్‌లో ఇవ్వవచ్చు.'
+                      : 'Prefer not to measure? Pick "Sample Garment" and hand over a well-fitting outfit.'}
+                  </div>
+                </div>
+              </Card>
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 <Card className="lg:col-span-5 p-6 bg-white space-y-4">

@@ -82,14 +82,14 @@ export function ProductCard({ product }: { product: ProductItem }) {
       <div className="px-5 pb-5 flex gap-2">
         <Button
           variant="primary"
-          className="flex-1 text-sm"
+          className="flex-1 text-xs sm:text-sm whitespace-nowrap px-3"
           onClick={() => addToCart(product, firstVariant, 1)}
         >
-          <ShoppingBag className="w-4 h-4" />
-          {t.boutiquePage.addToBag}
+          <ShoppingBag className="w-4 h-4 shrink-0" />
+          <span>{t.boutiquePage.addToBag}</span>
         </Button>
-        <Link href={`/boutique/${product.id}`}>
-          <Button variant="outline" className="text-sm px-3.5">
+        <Link href={`/boutique/${product.id}`} className="shrink-0">
+          <Button variant="outline" className="text-xs sm:text-sm px-3 whitespace-nowrap">
             {locale === 'te' ? 'వివరాలు' : 'Details'}
           </Button>
         </Link>
