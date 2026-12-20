@@ -1,6 +1,6 @@
 from decimal import Decimal
 import uuid
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
@@ -37,15 +37,20 @@ def snapshot_address(addr: Address) -> dict:
 @transaction.atomic
 def restore_order_inventory(order: Order) -> None:
     """Safely restore variant stock when an unpaid/cancelled/refunded order is reversed."""
-    if not order.inventory_deducted:
+    locked_order = Order.objects.select_for_update().get(pk=order.pk)
+    if not locked_order.inventory_deducted:
+        order.inventory_deducted = False
         return
-    for item in order.items.select_related("variant"):
-        if item.variant:
+    # Lock variants in deterministic UUID order to prevent PostgreSQL deadlocks on concurrent cancellations
+    items = list(locked_order.items.select_related("variant").order_by("variant_id", "id"))
+    for item in items:
+        if item.variant_id:
             variant = ProductVariant.objects.select_for_update().get(pk=item.variant_id)
             variant.stock_quantity += item.quantity
             variant.save(update_fields=["stock_quantity", "updated_at"])
+    locked_order.inventory_deducted = False
+    locked_order.save(update_fields=["inventory_deducted", "updated_at"])
     order.inventory_deducted = False
-    order.save(update_fields=["inventory_deducted", "updated_at"])
 
 
 def compute_coupon_discount(coupon: Coupon | None, subtotal: Decimal) -> Decimal:
@@ -83,12 +88,19 @@ def create_boutique_checkout_order(
             return existing, False
 
     cart, _ = Cart.objects.get_or_create(user=customer)
+    # Lock customer's Cart row so parallel checkout calls by the same user serialize cleanly on PostgreSQL
+    Cart.objects.select_for_update().get(pk=cart.pk)
     cart_items = list(
         CartItem.objects.filter(cart=cart)
         .select_related("product", "product__boutique", "variant")
-        .order_by("created_at")
+        .order_by("variant_id", "created_at")
     )
     if not cart_items:
+        # Check once more if a concurrent request with the same idempotency_key just committed the checkout
+        if idempotency_key:
+            existing = Order.objects.filter(customer=customer, idempotency_key=idempotency_key).first()
+            if existing:
+                return existing, False
         raise ValidationError({"cart": "Your shopping bag is empty."})
 
     subtotal = Decimal("0.00")
@@ -137,24 +149,32 @@ def create_boutique_checkout_order(
     addr_snapshot = snapshot_address(address)
     order_number = f"TS-{uuid.uuid4().hex[:8].upper()}"
 
-    order = Order.objects.create(
-        order_number=order_number,
-        customer=customer,
-        boutique=primary_boutique,
-        delivery_address=address,
-        delivery_address_snapshot=addr_snapshot,
-        coupon=coupon,
-        order_type=Order.OrderType.BOUTIQUE,
-        status=OrderStatus.PENDING_PAYMENT,
-        city=address.city,
-        subtotal_inr=subtotal.quantize(Decimal("0.01")),
-        delivery_fee_inr=delivery_fee.quantize(Decimal("0.01")),
-        discount_inr=discount.quantize(Decimal("0.01")),
-        tax_inr=Decimal("0.00"),
-        total_inr=total.quantize(Decimal("0.01")),
-        idempotency_key=idempotency_key or None,
-        inventory_deducted=True,
-    )
+    try:
+        with transaction.atomic():
+            order = Order.objects.create(
+                order_number=order_number,
+                customer=customer,
+                boutique=primary_boutique,
+                delivery_address=address,
+                delivery_address_snapshot=addr_snapshot,
+                coupon=coupon,
+                order_type=Order.OrderType.BOUTIQUE,
+                status=OrderStatus.PENDING_PAYMENT,
+                city=address.city,
+                subtotal_inr=subtotal.quantize(Decimal("0.01")),
+                delivery_fee_inr=delivery_fee.quantize(Decimal("0.01")),
+                discount_inr=discount.quantize(Decimal("0.01")),
+                tax_inr=Decimal("0.00"),
+                total_inr=total.quantize(Decimal("0.01")),
+                idempotency_key=idempotency_key or None,
+                inventory_deducted=True,
+            )
+    except IntegrityError:
+        if idempotency_key:
+            existing = Order.objects.filter(customer=customer, idempotency_key=idempotency_key).first()
+            if existing:
+                return existing, False
+        raise
 
     for ci, variant, unit_price in locked_items:
         line_total = (unit_price * ci.quantity).quantize(Decimal("0.01"))

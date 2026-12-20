@@ -153,6 +153,8 @@ export const te = {
     profileAvailability: 'ప్రొఫైల్ & లభ్యత',
     verifiedBadge: 'ధృవీకరించబడింది',
     pendingReviewBadge: 'పరిశీలనలో ఉంది',
+    pendingVisibilityNotice:
+      'మీ ప్రొఫైల్ అడ్మిన్ ధృవీకరణ కోసం వేచి ఉంది. ఆమోదించిన తర్వాత కస్టమర్లు మిమ్మల్ని కనుగొని ఎంపిక చేయగలరు.',
     availabilityStatus: 'లభ్యత స్థితి',
     availOpen: 'అందుబాటులో ఉన్నాను (ఆర్డర్లు తీసుకుంటాను)',
     availBusy: 'బిజీగా ఉన్నాను',

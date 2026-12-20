@@ -153,6 +153,8 @@ export const en = {
     profileAvailability: 'Profile & Availability',
     verifiedBadge: 'Verified',
     pendingReviewBadge: 'Pending Verification Review',
+    pendingVisibilityNotice:
+      'Your profile is awaiting admin verification. Customers can find and select it after it is approved.',
     availabilityStatus: 'Availability Status',
     availOpen: 'Available (Taking Orders)',
     availBusy: 'Busy',

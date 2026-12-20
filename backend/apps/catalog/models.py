@@ -35,7 +35,10 @@ class TailorService(UUIDTimeStampedModel):
     is_active = models.BooleanField(default=True)
 
     class Meta:
-        indexes = [models.Index(fields=["tailor", "is_active"])]
+        indexes = [
+            models.Index(fields=["tailor", "is_active"]),
+            models.Index(fields=["category", "is_active"]),
+        ]
         unique_together = [("tailor", "category", "title")]
 
     def __str__(self) -> str:
@@ -64,7 +67,11 @@ class Product(UUIDTimeStampedModel):
     reviews_count = models.PositiveIntegerField(default=0)
 
     class Meta:
-        indexes = [models.Index(fields=["city", "is_active", "category"])]
+        indexes = [
+            models.Index(fields=["city", "is_active", "category"]),
+            models.Index(fields=["is_active", "-created_at"]),
+            models.Index(fields=["boutique", "is_active"]),
+        ]
 
     def __str__(self) -> str:
         return self.name

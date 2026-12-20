@@ -1,13 +1,13 @@
 from decimal import Decimal, InvalidOperation
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
 from rest_framework import generics, permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.models import Address, AuditLog, UserRole
+from apps.accounts.models import Address, AuditLog, DeliveryAgentProfile, TailorProfile, UserRole
 from apps.accounts.permissions import IsCustomer
 from apps.engagement.models import Notification
 from apps.engagement.services import notify_user
@@ -102,7 +102,8 @@ class OrderViewSet(viewsets.ModelViewSet):
         if request.user.role not in {UserRole.TAILOR, UserRole.ADMIN}:
             return Response({"detail": "Only tailors can submit quotations."}, status=status.HTTP_403_FORBIDDEN)
 
-        order = self.get_object()
+        scoped_order = self.get_object()
+        order = Order.objects.select_for_update().get(pk=scoped_order.pk)
         if not order.can_transition_to(OrderStatus.QUOTATION_SENT):
             return Response(
                 {"detail": f"Cannot send quotation while order is '{order.status}'."},
@@ -152,7 +153,8 @@ class OrderViewSet(viewsets.ModelViewSet):
     @transaction.atomic
     def respond_quotation(self, request, pk=None):
         """Customer approves or rejects a tailor's quotation."""
-        order = self.get_object()
+        scoped_order = self.get_object()
+        order = Order.objects.select_for_update().get(pk=scoped_order.pk)
         if order.customer != request.user and request.user.role != UserRole.ADMIN:
             return Response({"detail": "Only the order customer can respond to this quotation."}, status=status.HTTP_403_FORBIDDEN)
         if order.status != OrderStatus.QUOTATION_SENT:
@@ -225,7 +227,8 @@ class OrderViewSet(viewsets.ModelViewSet):
     @transaction.atomic
     def request_refund(self, request, pk=None):
         """Customer or Admin initiates a refund request for a paid order (prevents duplicates)."""
-        order = self.get_object()
+        scoped_order = self.get_object()
+        order = Order.objects.select_for_update().get(pk=scoped_order.pk)
         if order.customer != request.user and request.user.role != UserRole.ADMIN:
             return Response({"detail": "Only the customer or admin can request a refund."}, status=status.HTTP_403_FORBIDDEN)
 
@@ -271,7 +274,8 @@ class OrderViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"], url_path="transition")
     @transaction.atomic
     def transition(self, request, pk=None):
-        order = self.get_object()
+        scoped_order = self.get_object()
+        order = Order.objects.select_for_update().get(pk=scoped_order.pk)
         next_status = request.data.get("to_status", "")
         note = request.data.get("note", "")
 
@@ -326,12 +330,15 @@ class OrderViewSet(viewsets.ModelViewSet):
                 partner_net_inr=Decimal("0.00"),
             )
 
-        if next_status in {OrderStatus.DELIVERED, OrderStatus.COMPLETED} and order.tailor and previous not in {
+        if next_status in {OrderStatus.DELIVERED, OrderStatus.COMPLETED} and order.tailor_id and previous not in {
             OrderStatus.DELIVERED,
             OrderStatus.COMPLETED,
         }:
-            order.tailor.completed_orders_count += 1
-            order.tailor.save(update_fields=["completed_orders_count", "updated_at"])
+            TailorProfile.objects.filter(pk=order.tailor_id).update(
+                completed_orders_count=F("completed_orders_count") + 1,
+                updated_at=timezone.now(),
+            )
+            order.tailor.refresh_from_db(fields=["completed_orders_count"])
 
         if user != order.customer:
             status_event_map = {
@@ -405,7 +412,9 @@ class DeliveryAssignmentViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
-        base = Delivery.objects.select_related("order", "agent").order_by("-created_at")
+        base = Delivery.objects.select_related(
+            "order", "order__customer", "order__delivery_address", "agent"
+        ).order_by("-created_at")
         if user.role == UserRole.ADMIN:
             return base
         if user.role == UserRole.DELIVERY_AGENT and hasattr(user, "delivery_profile"):
@@ -419,7 +428,8 @@ class DeliveryAssignmentViewSet(viewsets.ReadOnlyModelViewSet):
         if user.role not in {UserRole.DELIVERY_AGENT, UserRole.ADMIN}:
             return Response({"detail": "Only assigned delivery partners can update delivery status."}, status=status.HTTP_403_FORBIDDEN)
 
-        delivery = self.get_object()
+        scoped_delivery = self.get_object()
+        delivery = Delivery.objects.select_for_update().get(pk=scoped_delivery.pk)
         next_status = request.data.get("to_status", "")
         proof_image_url = (request.data.get("proof_image_url") or "").strip()
         notes = (request.data.get("notes") or "").strip()
@@ -442,12 +452,14 @@ class DeliveryAssignmentViewSet(viewsets.ReadOnlyModelViewSet):
             delivery.picked_up_at = timezone.now()
         elif next_status == Delivery.DeliveryStatus.DELIVERED:
             delivery.delivered_at = timezone.now()
-            if delivery.agent:
-                delivery.agent.total_deliveries += 1
-                delivery.agent.save(update_fields=["total_deliveries", "updated_at"])
+            if delivery.agent_id:
+                DeliveryAgentProfile.objects.filter(pk=delivery.agent_id).update(
+                    total_deliveries=F("total_deliveries") + 1,
+                    updated_at=timezone.now(),
+                )
         delivery.save()
 
-        order = delivery.order
+        order = Order.objects.select_for_update().get(pk=delivery.order_id)
         order_sync_map = {
             Delivery.DeliveryStatus.PICKED_UP: OrderStatus.PICKED_UP,
             Delivery.DeliveryStatus.OUT_FOR_DELIVERY: OrderStatus.OUT_FOR_DELIVERY,

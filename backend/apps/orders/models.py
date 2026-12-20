@@ -293,6 +293,9 @@ class Payment(UUIDTimeStampedModel):
     verified_at = models.DateTimeField(null=True, blank=True)
     raw_metadata = models.JSONField(default=dict, blank=True)
 
+    class Meta:
+        indexes = [models.Index(fields=["order", "status"])]
+
 
 class Refund(UUIDTimeStampedModel):
     class RefundStatus(models.TextChoices):
@@ -309,6 +312,9 @@ class Refund(UUIDTimeStampedModel):
     provider_refund_id = models.CharField(max_length=120, blank=True)
     processed_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
     processed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["order", "status"])]
 
 
 class Commission(UUIDTimeStampedModel):
@@ -367,6 +373,12 @@ class Delivery(UUIDTimeStampedModel):
     picked_up_at = models.DateTimeField(null=True, blank=True)
     delivered_at = models.DateTimeField(null=True, blank=True)
     delivery_fee_inr = models.DecimalField(max_digits=10, decimal_places=2, default=40)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["agent", "status"]),
+            models.Index(fields=["order", "status"]),
+        ]
 
     ALLOWED_TRANSITIONS: dict[str, set[str]] = {
         DeliveryStatus.ASSIGNED: {DeliveryStatus.PICKUP_SCHEDULED, DeliveryStatus.ARRIVED_PICKUP, DeliveryStatus.PICKED_UP, DeliveryStatus.FAILED},

@@ -81,6 +81,9 @@ ASGI_APPLICATION = "config.asgi.application"
 
 # Database: PostgreSQL is primary; SQLite allowed only for local/test dev fallback
 USE_SQLITE_FALLBACK = _env_bool("USE_SQLITE_FALLBACK", False) or _env_bool("DJANGO_TESTING", False)
+_db_engine_raw = os.environ.get("DB_ENGINE", "").strip().lower()
+if _db_engine_raw in {"sqlite", "sqlite3", "django.db.backends.sqlite3"}:
+    USE_SQLITE_FALLBACK = True
 
 if USE_SQLITE_FALLBACK:
     DATABASES = {
@@ -90,18 +93,58 @@ if USE_SQLITE_FALLBACK:
         }
     }
 else:
-    DATABASES = {
-        "default": {
-            "ENGINE": "django.db.backends.postgresql",
-            "NAME": os.environ.get("POSTGRES_DB", "tejstitch_db"),
-            "USER": os.environ.get("POSTGRES_USER", "tejstitch_user"),
-            "PASSWORD": os.environ.get("POSTGRES_PASSWORD", ""),
-            "HOST": os.environ.get("POSTGRES_HOST", "localhost"),
-            "PORT": os.environ.get("POSTGRES_PORT", "5432"),
-            "CONN_MAX_AGE": 60,
-            "OPTIONS": {"connect_timeout": 5},
+    import dj_database_url
+
+    _conn_max_age = int(os.environ.get("DB_CONN_MAX_AGE", "60"))
+    _connect_timeout = int(os.environ.get("DB_CONNECT_TIMEOUT", "5"))
+    _ssl_mode = os.environ.get("DB_SSL_MODE", "").strip()
+    _ssl_require = _env_bool("DB_SSL_REQUIRE", False) or (_ssl_mode in {"require", "verify-ca", "verify-full"})
+    _statement_timeout_ms = os.environ.get("DB_STATEMENT_TIMEOUT_MS", "").strip()
+    _database_url = os.environ.get("DATABASE_URL", "").strip()
+
+    if _database_url:
+        _pg_config = dj_database_url.parse(
+            _database_url,
+            conn_max_age=_conn_max_age,
+            conn_health_checks=True,
+            ssl_require=_ssl_require,
+        )
+        _pg_opts = dict(_pg_config.get("OPTIONS") or {})
+        _pg_opts.setdefault("connect_timeout", _connect_timeout)
+        if _ssl_mode and "sslmode" not in _pg_opts:
+            _pg_opts["sslmode"] = _ssl_mode
+        if _statement_timeout_ms.isdigit():
+            _pg_opts["options"] = f"-c statement_timeout={_statement_timeout_ms}"
+        _pg_config["OPTIONS"] = _pg_opts
+        DATABASES = {"default": _pg_config}
+    else:
+        _engine_map = {
+            "": "django.db.backends.postgresql",
+            "postgres": "django.db.backends.postgresql",
+            "postgresql": "django.db.backends.postgresql",
+            "django.db.backends.postgresql": "django.db.backends.postgresql",
         }
-    }
+        _pg_opts: dict = {"connect_timeout": _connect_timeout}
+        if _ssl_mode:
+            _pg_opts["sslmode"] = _ssl_mode
+        elif _ssl_require:
+            _pg_opts["sslmode"] = "require"
+        if _statement_timeout_ms.isdigit():
+            _pg_opts["options"] = f"-c statement_timeout={_statement_timeout_ms}"
+
+        DATABASES = {
+            "default": {
+                "ENGINE": _engine_map.get(_db_engine_raw, os.environ.get("DB_ENGINE", "django.db.backends.postgresql")),
+                "NAME": os.environ.get("DB_NAME") or os.environ.get("POSTGRES_DB", "tejstitch_db"),
+                "USER": os.environ.get("DB_USER") or os.environ.get("POSTGRES_USER", "tejstitch_user"),
+                "PASSWORD": os.environ.get("DB_PASSWORD") or os.environ.get("POSTGRES_PASSWORD", ""),
+                "HOST": os.environ.get("DB_HOST") or os.environ.get("POSTGRES_HOST", "localhost"),
+                "PORT": os.environ.get("DB_PORT") or os.environ.get("POSTGRES_PORT", "5432"),
+                "CONN_MAX_AGE": _conn_max_age,
+                "CONN_HEALTH_CHECKS": True,
+                "OPTIONS": _pg_opts,
+            }
+        }
 
 AUTH_USER_MODEL = "accounts.User"
 

@@ -12,7 +12,7 @@ from apps.catalog.serializers import ServiceCategorySerializer
 from apps.engagement.models import Notification
 from apps.engagement.services import notify_user
 from apps.measurements.models import MeasurementProfile
-from apps.orders.models import Commission, Delivery, Order, OrderStatus, Payout
+from apps.orders.models import Commission, Delivery, Order, OrderStatus, Payment, Payout
 from .models import (
     Address,
     AuditLog,
@@ -271,7 +271,7 @@ class BoutiqueDashboardOverviewView(APIView):
         sales_total = (
             orders.filter(
                 status__in={OrderStatus.DELIVERED, OrderStatus.COMPLETED},
-                payments__status="paid",
+                id__in=Payment.objects.filter(status=Payment.PaymentStatus.PAID).values("order_id"),
             ).aggregate(t=Sum("total_inr"))["t"]
             or Decimal("0.00")
         )

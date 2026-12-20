@@ -16,6 +16,35 @@ export class ApiError extends Error {
   }
 }
 
+function getApiErrorMessage(payload: unknown, status: number): string {
+  const fallback = `Request failed with status ${status}`;
+  if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) {
+    return fallback;
+  }
+
+  const errors = payload as Record<string, unknown>;
+  if ('detail' in errors) {
+    const detailMessages = getErrorMessages(errors.detail);
+    if (detailMessages.length) return detailMessages.join(' ');
+  }
+
+  const fieldMessages = Object.entries(errors).flatMap(([field, value]) =>
+    getErrorMessages(value).map((message) =>
+      field === 'non_field_errors' ? message : `${field.replace(/_/g, ' ')}: ${message}`
+    )
+  );
+  return fieldMessages.length ? fieldMessages.join(' ') : fallback;
+}
+
+function getErrorMessages(value: unknown): string[] {
+  if (typeof value === 'string') return value.trim() ? [value] : [];
+  if (Array.isArray(value)) return value.flatMap(getErrorMessages);
+  if (typeof value === 'object' && value !== null) {
+    return Object.values(value).flatMap(getErrorMessages);
+  }
+  return [];
+}
+
 export function getStoredTokens(): { access: string | null; refresh: string | null } {
   if (typeof window === 'undefined') return { access: null, refresh: null };
   return {
@@ -96,11 +125,7 @@ export async function apiRequest<T>(
       const payload = contentType.includes('application/json') ? await response.json() : await response.text();
 
       if (!response.ok) {
-        const detail =
-          typeof payload === 'object' && payload !== null && 'detail' in payload
-            ? String((payload as { detail: unknown }).detail)
-            : `Request failed with status ${response.status}`;
-        throw new ApiError(detail, response.status, payload);
+        throw new ApiError(getApiErrorMessage(payload, response.status), response.status, payload);
       }
 
       return payload as T;
